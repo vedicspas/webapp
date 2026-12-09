@@ -10,7 +10,13 @@ function collapsedHeightPx(el: HTMLElement): number {
   return first.offsetHeight * 3 + gap * 2;
 }
 
-export function ChipClamp({ children }: { children: ReactNode }) {
+export function ChipClamp({
+  children,
+  className = "flex flex-wrap gap-2",
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [canToggle, setCanToggle] = useState(false);
@@ -42,7 +48,7 @@ export function ChipClamp({ children }: { children: ReactNode }) {
 
   return (
     <div>
-      <div ref={ref} className="flex flex-wrap gap-2" style={expanded ? undefined : collapsedStyle}>
+      <div ref={ref} className={className} style={expanded ? undefined : collapsedStyle}>
         {children}
       </div>
       {canToggle ? (

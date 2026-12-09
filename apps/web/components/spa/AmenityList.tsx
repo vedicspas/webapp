@@ -3,7 +3,27 @@
 import { useMetaStore } from "@/stores/metaStore";
 import { ChipClamp } from "@/components/spa/ChipClamp";
 
-const chipClass = "rounded-full border border-veda-200 bg-white px-3 py-1 text-sm leading-5 text-veda-800";
+function TickItem({ name }: { name: string }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 text-sm leading-5 text-foreground/80">
+      <svg
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="shrink-0 text-neutral-400"
+        aria-hidden
+      >
+        <path d="M5 13l4 4L19 7" />
+      </svg>
+      {name}
+    </span>
+  );
+}
 
 export function AmenityList({
   amenityIds,
@@ -20,16 +40,12 @@ export function AmenityList({
 
   return (
     <div className="mt-2">
-      <ChipClamp>
+      <ChipClamp className="flex flex-wrap gap-x-5 gap-y-2">
         {list.map((a) => (
-          <span key={a.id} className={chipClass}>
-            {a.name}
-          </span>
+          <TickItem key={a.id} name={a.name} />
         ))}
         {extras.map((name) => (
-          <span key={`other-${name.toLowerCase()}`} className={chipClass}>
-            {name}
-          </span>
+          <TickItem key={`other-${name.toLowerCase()}`} name={name} />
         ))}
       </ChipClamp>
     </div>

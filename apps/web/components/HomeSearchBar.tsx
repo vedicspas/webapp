@@ -106,7 +106,7 @@ export function HomeSearchBar() {
             if (q.trim().length >= 2 && suggestions.length > 0) setOpen(true);
           }}
           onKeyDown={onKeyDown}
-          placeholder="What are you looking for? | Where? | How long?"
+          placeholder="Clinic or spa name? | Where? | Treatments?"
           className="w-full px-5 py-3.5 text-veda-900 outline-none"
           role="combobox"
           aria-autocomplete="list"
