@@ -21,7 +21,7 @@ export default async function HomePage() {
 
   return (
     <div>
-      <section className="bg-white px-4 pb-8 pt-8">
+      <section className="px-4 pb-8 pt-8">
         <div className="mx-auto max-w-6xl text-center">
           <h1 className="text-3xl font-bold leading-tight text-veda-900 sm:text-5xl">
             Find Ayurvedic care that fits your needs
@@ -67,18 +67,23 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <section className="mx-auto max-w-6xl px-4 py-6">
+      <section className="mx-auto max-w-6xl px-4 pt-6 pb-0 -mb-4">
         <div className="mb-4 flex items-baseline justify-between">
           <h2 className="text-xl font-semibold text-veda-900">Top rated centers</h2>
-          <Link href="/spas" className="text-sm text-veda-600 hover:underline">
+          <Link href="/spas" className="text-sm text-veda-600 underline">
             View all
           </Link>
         </div>
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {topRated.items.slice(0, 6).map((spa) => (
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          {topRated.items.slice(0, 8).map((spa) => (
             <SpaCard key={spa.id} spa={spa} />
           ))}
         </div>
+        <p className="mt-8 text-center">
+          <Link href="/spas" className="text-[1.05rem] text-veda-600 underline">
+            Explore more centers
+          </Link>
+        </p>
       </section>
     </div>
   );
