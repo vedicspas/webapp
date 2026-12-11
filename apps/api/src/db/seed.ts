@@ -49,6 +49,17 @@ async function main() {
       lng,
     ]);
   }
+  const cityPhotoByName: Record<string, string> = {
+    Rishikesh: "/cities/rishikesh.jpg",
+    Kochi: "/cities/kochi.jpg",
+    Goa: "/cities/goa.jpg",
+    Colombo: "/cities/colombo.jpg",
+    Ubud: "/cities/ubud.jpg",
+    Sedona: "/cities/sedona.jpg",
+  };
+  for (const [name, url] of Object.entries(cityPhotoByName)) {
+    await execute("UPDATE cities SET photo_url = ? WHERE name = ?", [url, name]);
+  }
   const cityIds = new Map<string, number>();
   const cityCountryIso = new Map(cities.map(([iso2, name]) => [name, iso2]));
   for (const row of await query<{ id: number; name: string }>("SELECT id, name FROM cities")) {
@@ -427,6 +438,14 @@ async function main() {
     travelerAId, spaIds.get("kerala-roots-kochi"),
     travelerAId, spaIds.get("ubud-prana-retreat"),
   ]);
+
+  await execute(
+    `UPDATE cities c
+     SET show_on_home = 1
+     WHERE EXISTS (
+       SELECT 1 FROM spas s WHERE s.city_id = c.id AND s.is_published = 1
+     )`
+  );
 
   console.log("Seed complete.");
   console.log("Demo logins (password for all: password123):");

@@ -17,6 +17,11 @@ export interface City {
   name: string;
   lat: number;
   lng: number;
+  photoUrl: string | null;
+  coverPhotoUrl: string | null;
+  showOnHome: boolean;
+  spaCount: number;
+  publishedSpaCount: number;
 }
 
 export interface Amenity {

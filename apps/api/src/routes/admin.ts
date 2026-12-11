@@ -21,7 +21,8 @@ import {
 import { amenityIdsBySpa, replaceSpaAmenities, replaceSpaOpenHours, saveSpaNameLists } from "../lib/spaQueries.js";
 import { loadSpaStay, saveSpaStay } from "../lib/spaStay.js";
 import { appendUploadedSpaPhoto, multipartField } from "../lib/spaPhotos.js";
-import { deleteLocalPhoto, publicPhotoUrl } from "../lib/uploads.js";
+import { deleteLocalPhoto, publicPhotoUrl, saveCityPhotoFile } from "../lib/uploads.js";
+import { ensureCity } from "../lib/cities.js";
 import { decodeNameList } from "../lib/nameList.js";
 import { loadSpaEditLog, recordSpaAdminEdit } from "../lib/spaEditLog.js";
 import { DUPLICATE_CLINIC_CODE, findDuplicateClinics } from "../lib/clinicDuplicate.js";
@@ -800,6 +801,191 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
     return { ok: true };
   });
 
+  type AdminCityRow = {
+    id: number;
+    countryId: number;
+    countryName: string;
+    name: string;
+    lat: number;
+    lng: number;
+    photoUrl: string | null;
+    showOnHome: number;
+    spaCount: number;
+    publishedSpaCount: number;
+  };
+
+  function mapAdminCity(row: AdminCityRow) {
+    return {
+      id: row.id,
+      countryId: row.countryId,
+      countryName: row.countryName,
+      name: row.name,
+      lat: Number(row.lat),
+      lng: Number(row.lng),
+      photoUrl: publicPhotoUrl(row.photoUrl),
+      showOnHome: Boolean(row.showOnHome),
+      spaCount: Number(row.spaCount),
+      publishedSpaCount: Number(row.publishedSpaCount),
+    };
+  }
+
+  const adminCitySelect = `SELECT c.id, c.country_id AS countryId, co.name AS countryName, c.name,
+       c.lat, c.lng, c.photo_url AS photoUrl, c.show_on_home AS showOnHome,
+       COUNT(s.id) AS spaCount,
+       COALESCE(SUM(s.is_published = 1), 0) AS publishedSpaCount
+     FROM cities c
+     JOIN countries co ON co.id = c.country_id
+     LEFT JOIN spas s ON s.city_id = c.id`;
+  const adminCityGroup =
+    "GROUP BY c.id, c.country_id, co.name, c.name, c.lat, c.lng, c.photo_url, c.show_on_home";
+
+  function loadAdminCity(id: number) {
+    return queryOne<AdminCityRow>(`${adminCitySelect} WHERE c.id = ? ${adminCityGroup}`, [id]);
+  }
+
+  app.get("/admin/cities", async () => {
+    const rows = await query<AdminCityRow>(`${adminCitySelect} ${adminCityGroup} ORDER BY c.name`);
+    return rows.map(mapAdminCity);
+  });
+
+  app.post("/admin/cities", async (request, reply) => {
+    const body = z
+      .object({
+        countryId: z.number().int().positive(),
+        name: z.string().min(2).max(100),
+        lat: z.number().finite().nullable().optional(),
+        lng: z.number().finite().nullable().optional(),
+        showOnHome: z.boolean().optional(),
+      })
+      .parse(request.body);
+    if (!staticCache.country(body.countryId)) {
+      return reply.code(400).send({ error: "Unknown country" });
+    }
+    const name = body.name.trim().replace(/\s+/g, " ");
+    try {
+      const result = await execute(
+        `INSERT INTO cities (country_id, name, lat, lng, show_on_home) VALUES (?,?,?,?,?)`,
+        [
+          body.countryId,
+          name,
+          body.lat ?? 0,
+          body.lng ?? 0,
+          body.showOnHome ? 1 : 0,
+        ]
+      );
+      await staticCache.reload();
+      const row = await loadAdminCity(result.insertId);
+      return reply.code(201).send(row ? mapAdminCity(row) : { id: result.insertId, name });
+    } catch (err) {
+      if ((err as { code?: string }).code === "ER_DUP_ENTRY") {
+        return reply.code(409).send({ error: "That city already exists in this country." });
+      }
+      throw err;
+    }
+  });
+
+  app.patch("/admin/cities/:id", async (request, reply) => {
+    const id = Number((request.params as { id: string }).id);
+    const body = z
+      .object({
+        countryId: z.number().int().positive().optional(),
+        name: z.string().min(2).max(100).optional(),
+        lat: z.number().finite().nullable().optional(),
+        lng: z.number().finite().nullable().optional(),
+        showOnHome: z.boolean().optional(),
+      })
+      .parse(request.body);
+    const existing = await queryOne<{
+      id: number;
+      country_id: number;
+      name: string;
+      lat: number;
+      lng: number;
+      show_on_home: number;
+    }>("SELECT id, country_id, name, lat, lng, show_on_home FROM cities WHERE id = ?", [id]);
+    if (!existing) return reply.code(404).send({ error: "City not found" });
+    const countryId = body.countryId ?? existing.country_id;
+    if (!staticCache.country(countryId)) {
+      return reply.code(400).send({ error: "Unknown country" });
+    }
+    const name = body.name?.trim().replace(/\s+/g, " ") ?? existing.name;
+    const showOnHome = body.showOnHome === undefined ? existing.show_on_home : body.showOnHome ? 1 : 0;
+    try {
+      await execute(
+        `UPDATE cities SET country_id = ?, name = ?, lat = ?, lng = ?, show_on_home = ?
+         WHERE id = ?`,
+        [countryId, name, body.lat ?? existing.lat, body.lng ?? existing.lng, showOnHome, id]
+      );
+    } catch (err) {
+      if ((err as { code?: string }).code === "ER_DUP_ENTRY") {
+        return reply.code(409).send({ error: "That city already exists in this country." });
+      }
+      throw err;
+    }
+    await staticCache.reload();
+    const row = await loadAdminCity(id);
+    return row ? mapAdminCity(row) : { ok: true };
+  });
+
+  app.post("/admin/cities/:id/photo", async (request, reply) => {
+    const id = Number((request.params as { id: string }).id);
+    const existing = await queryOne<{ id: number; photo_url: string | null }>(
+      "SELECT id, photo_url FROM cities WHERE id = ?",
+      [id]
+    );
+    if (!existing) return reply.code(404).send({ error: "City not found" });
+    const file = await request.file();
+    if (!file) return reply.code(400).send({ error: "Choose an image file to upload" });
+    const buffer = await file.toBuffer();
+    try {
+      const saved = await saveCityPhotoFile(id, buffer, file.mimetype);
+      if (existing.photo_url?.startsWith("/uploads/cities/")) {
+        await deleteLocalPhoto(existing.photo_url);
+      }
+      await execute("UPDATE cities SET photo_url = ? WHERE id = ?", [saved.relativeUrl, id]);
+      await staticCache.reload();
+      return { id, photoUrl: saved.absoluteUrl };
+    } catch (err) {
+      const status = (err as { statusCode?: number }).statusCode ?? 400;
+      return reply.code(status).send({ error: (err as Error).message });
+    }
+  });
+
+  app.delete("/admin/cities/:id/photo", async (request, reply) => {
+    const id = Number((request.params as { id: string }).id);
+    const existing = await queryOne<{ id: number; photo_url: string | null }>(
+      "SELECT id, photo_url FROM cities WHERE id = ?",
+      [id]
+    );
+    if (!existing) return reply.code(404).send({ error: "City not found" });
+    if (existing.photo_url?.startsWith("/uploads/cities/")) {
+      await deleteLocalPhoto(existing.photo_url);
+    }
+    await execute("UPDATE cities SET photo_url = NULL WHERE id = ?", [id]);
+    await staticCache.reload();
+    return { ok: true };
+  });
+
+  app.delete("/admin/cities/:id", async (request, reply) => {
+    const id = Number((request.params as { id: string }).id);
+    const existing = await queryOne<{ id: number }>("SELECT id FROM cities WHERE id = ?", [id]);
+    if (!existing) return reply.code(404).send({ error: "City not found" });
+    const used = await queryOne<{ n: number }>("SELECT COUNT(*) AS n FROM spas WHERE city_id = ?", [id]);
+    const n = Number(used?.n ?? 0);
+    if (n > 0) {
+      return reply
+        .code(409)
+        .send({ error: `This city is used by ${n} listing${n === 1 ? "" : "s"}. Reassign them first.` });
+    }
+    const photo = await queryOne<{ photo_url: string | null }>("SELECT photo_url FROM cities WHERE id = ?", [id]);
+    if (photo?.photo_url?.startsWith("/uploads/cities/")) {
+      await deleteLocalPhoto(photo.photo_url);
+    }
+    await execute("DELETE FROM cities WHERE id = ?", [id]);
+    await staticCache.reload();
+    return { ok: true };
+  });
+
   function tidyLookupName(raw: string): string {
     return raw.trim().replace(/\s+/g, " ").slice(0, 80);
   }
@@ -1092,9 +1278,12 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
     }
     const cityId =
       body.countryId && body.cityName
-        ? staticCache.cities.find(
-            (c) => c.countryId === body.countryId && c.name.toLowerCase() === body.cityName.trim().toLowerCase()
-          )?.id ?? null
+        ? await ensureCity({
+            countryId: body.countryId,
+            name: body.cityName,
+            lat: body.lat,
+            lng: body.lng,
+          })
         : null;
     const payAtSpa = staticCache.paymentModeByCode("pay_at_spa");
     const usd = staticCache.currencies.find((c) => c.code === "USD");
@@ -1247,9 +1436,12 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
     }
     const cityId =
       body.countryId && body.cityName
-        ? staticCache.cities.find(
-            (c) => c.countryId === body.countryId && c.name.toLowerCase() === body.cityName.trim().toLowerCase()
-          )?.id ?? null
+        ? await ensureCity({
+            countryId: body.countryId,
+            name: body.cityName,
+            lat: body.lat,
+            lng: body.lng,
+          })
         : null;
     const email = body.email?.trim() ? body.email.trim() : null;
     const website = body.website?.trim() ? body.website.trim() : null;

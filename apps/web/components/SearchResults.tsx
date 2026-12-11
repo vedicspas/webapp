@@ -86,8 +86,8 @@ export function SearchResults() {
       ) : (
         <>
           {store.loading ? (
-            <div className="grid gap-5 pt-4 sm:grid-cols-2 lg:grid-cols-3">
-              {Array.from({ length: 6 }).map((_, i) => (
+            <div className="grid gap-5 pt-4 sm:grid-cols-2 lg:grid-cols-4">
+              {Array.from({ length: 8 }).map((_, i) => (
                 <div key={i} className="h-80 animate-pulse rounded-2xl bg-veda-100" />
               ))}
             </div>
@@ -98,7 +98,7 @@ export function SearchResults() {
                 : "No spas match these filters yet. Try widening your search."}
             </p>
           ) : (
-            <div className="grid gap-5 pt-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-5 pt-4 sm:grid-cols-2 lg:grid-cols-4">
               {store.results.map((spa) => (
                 <SpaCard key={spa.id} spa={spa} />
               ))}

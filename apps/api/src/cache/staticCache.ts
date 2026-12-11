@@ -15,6 +15,7 @@ import type {
 } from "@vedic/shared";
 import { query } from "../db/pool.js";
 import { turnstileSiteKey } from "../lib/turnstile.js";
+import { publicPhotoUrl } from "../lib/uploads.js";
 
 /**
  * Static lookup tables, loaded once at startup and kept as plain arrays in
@@ -50,7 +51,8 @@ class StaticCache {
   async reload(): Promise<void> {
     const [
       countries,
-      cities,
+      cityRows,
+      cityCovers,
       amenities,
       categories,
       modes,
@@ -64,9 +66,33 @@ class StaticCache {
       medicalConditions,
     ] = await Promise.all([
       query<Country>("SELECT id, iso2, name FROM countries ORDER BY name"),
-      query<City>(
-        "SELECT id, country_id AS countryId, name, lat, lng FROM cities ORDER BY name"
+      query<{
+        id: number;
+        countryId: number;
+        name: string;
+        lat: number;
+        lng: number;
+        photoUrl: string | null;
+        showOnHome: number;
+        spaCount: number;
+        publishedSpaCount: number;
+      }>(
+        `SELECT c.id, c.country_id AS countryId, c.name, c.lat, c.lng,
+           c.photo_url AS photoUrl, c.show_on_home AS showOnHome,
+           COUNT(s.id) AS spaCount,
+           COALESCE(SUM(s.is_published = 1), 0) AS publishedSpaCount
+         FROM cities c
+         LEFT JOIN spas s ON s.city_id = c.id
+         GROUP BY c.id, c.country_id, c.name, c.lat, c.lng, c.photo_url, c.show_on_home
+         ORDER BY c.name`
       ),
+      query<{ cityId: number; url: string | null }>(
+        `SELECT s.city_id AS cityId,
+           (SELECT p.url FROM spa_photos p WHERE p.spa_id = s.id ORDER BY p.sort_order, p.id LIMIT 1) AS url
+         FROM spas s
+         WHERE s.is_published = 1 AND s.city_id IS NOT NULL
+         ORDER BY s.id`
+      ).catch(() => []),
       query<Amenity>("SELECT id, name, icon FROM amenities ORDER BY name"),
       query<TreatmentCategory>(
         "SELECT id, slug, name FROM treatment_categories ORDER BY name"
@@ -98,7 +124,22 @@ class StaticCache {
     ]);
 
     this.countries = countries;
-    this.cities = cities;
+    const coverByCity = new Map<number, string>();
+    for (const row of cityCovers) {
+      if (row.url && !coverByCity.has(row.cityId)) coverByCity.set(row.cityId, row.url);
+    }
+    this.cities = cityRows.map((row) => ({
+      id: row.id,
+      countryId: row.countryId,
+      name: row.name,
+      lat: Number(row.lat),
+      lng: Number(row.lng),
+      photoUrl: publicPhotoUrl(row.photoUrl),
+      coverPhotoUrl: publicPhotoUrl(coverByCity.get(row.id) ?? null),
+      showOnHome: Boolean(row.showOnHome),
+      spaCount: Number(row.spaCount),
+      publishedSpaCount: Number(row.publishedSpaCount),
+    }));
     this.amenities = amenities;
     this.treatmentCategories = [...categories].sort((a, b) => {
       if (a.slug === "other") return 1;
@@ -120,7 +161,7 @@ class StaticCache {
     await this.reloadSiteSettings();
 
     this.byId.countries = new Map(countries.map((c) => [c.id, c]));
-    this.byId.cities = new Map(cities.map((c) => [c.id, c]));
+    this.byId.cities = new Map(this.cities.map((c) => [c.id, c]));
     this.byId.currencies = new Map(currencies.map((c) => [c.id, c]));
     this.byId.paymentModes = new Map(modes.map((m) => [m.id, m]));
     this.byId.bookingStatuses = new Map(statuses.map((s) => [s.id, s]));

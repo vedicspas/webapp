@@ -3,6 +3,8 @@ import { getFeaturedSpas, getMetaSafe, searchSpas } from "@/lib/api";
 import { SpaCard } from "@/components/SpaCard";
 import { FeaturedClinics } from "@/components/FeaturedClinics";
 import { HomeSearchBar } from "@/components/HomeSearchBar";
+import { HomeDestinationTiles } from "@/components/home/HomeDestinationTiles";
+// Revert Popular destinations to chips: swap HomeDestinationTiles for HomeDestinationChips.
 
 // Fully prerendered at build time, refreshed in the background every 5 minutes.
 export const revalidate = 300;
@@ -39,17 +41,7 @@ export default async function HomePage() {
 
       <section className="mx-auto max-w-6xl px-4 pb-10 pt-8">
         <h2 className="mb-4 text-xl font-semibold text-veda-900">Popular destinations</h2>
-        <div className="flex flex-wrap gap-2">
-          {meta.cities.map((city) => (
-            <Link
-              key={city.id}
-              href={`/spas?cityId=${city.id}`}
-              className="rounded-full border border-veda-200 bg-white px-4 py-1.5 text-sm text-veda-800 shadow-sm hover:border-veda-400 hover:bg-veda-50"
-            >
-              {city.name}
-            </Link>
-          ))}
-        </div>
+        <HomeDestinationTiles cities={meta.cities} />
       </section>
 
       <section className="mx-auto max-w-6xl px-4 pb-6">

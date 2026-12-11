@@ -578,6 +578,37 @@ async function applyPatches(conn: mysql.Connection): Promise<void> {
     );
   }
 
+  await run(conn, "ALTER TABLE cities ADD COLUMN IF NOT EXISTS photo_url VARCHAR(500) NULL");
+  await run(
+    conn,
+    "ALTER TABLE cities ADD COLUMN IF NOT EXISTS show_on_home TINYINT(1) NOT NULL DEFAULT 0"
+  );
+  await conn.query(
+    `UPDATE cities SET photo_url = CASE name
+       WHEN 'Rishikesh' THEN '/cities/rishikesh.jpg'
+       WHEN 'Kochi' THEN '/cities/kochi.jpg'
+       WHEN 'Goa' THEN '/cities/goa.jpg'
+       WHEN 'Colombo' THEN '/cities/colombo.jpg'
+       WHEN 'Ubud' THEN '/cities/ubud.jpg'
+       WHEN 'Sedona' THEN '/cities/sedona.jpg'
+       ELSE photo_url
+     END
+     WHERE photo_url IS NULL OR photo_url = ''`
+  );
+  const [homeOnRows] = await conn.query("SELECT COUNT(*) AS n FROM cities WHERE show_on_home = 1");
+  const homeOnCount = Number(
+    (Array.isArray(homeOnRows) ? (homeOnRows[0] as { n?: number })?.n : 0) ?? 0
+  );
+  if (homeOnCount === 0) {
+    await conn.query(
+      `UPDATE cities c
+       SET show_on_home = 1
+       WHERE EXISTS (
+         SELECT 1 FROM spas s WHERE s.city_id = c.id AND s.is_published = 1
+       )`
+    );
+  }
+
   console.log("Schema patches applied.");
 }
 

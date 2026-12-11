@@ -16,6 +16,7 @@ import { appendUploadedSpaPhoto, multipartField } from "../lib/spaPhotos.js";
 import { decodeNameList } from "../lib/nameList.js";
 import { loadSpaStay, saveSpaStay } from "../lib/spaStay.js";
 import { allocateClinicCode, parseBookingRefInput } from "../lib/bookingRefs.js";
+import { ensureCity } from "../lib/cities.js";
 import { loadSpaOwner, notifyClinicSubmitted, notifySpaOwnerForPublish, notifyWelcomeVendor } from "../lib/notify.js";
 import { addIsoDays, loadProgramRuns, maskFromWeekdays, padTime, weekdaysFromMask } from "../lib/treatmentSchedule.js";
 import { loadTreatmentConditions, replaceTreatmentConditions } from "../lib/treatmentConditions.js";
@@ -130,13 +131,6 @@ const spaBodySchema = z.object({
   familyAccommodation: z.enum(["on_request", "not_available"]).nullable().optional().default(null),
 });
 
-function resolveCityId(countryId: number, cityName: string): number | null {
-  const needle = cityName.trim().toLowerCase();
-  const match = staticCache.cities.find(
-    (c) => c.countryId === countryId && c.name.toLowerCase() === needle
-  );
-  return match?.id ?? null;
-}
 
 function slugify(name: string): string {
   return name
@@ -346,7 +340,12 @@ export async function vendorRoutes(app: FastifyInstance): Promise<void> {
     const currency = staticCache.currencies.find((c) => c.code === body.currencyCode);
     if (!currency) return reply.code(400).send({ error: "Unknown currency" });
     if (!staticCache.country(body.countryId)) return reply.code(400).send({ error: "Unknown country" });
-    const cityId = resolveCityId(body.countryId, body.cityName);
+    const cityId = await ensureCity({
+      countryId: body.countryId,
+      name: body.cityName,
+      lat: body.lat,
+      lng: body.lng,
+    });
     const depositBps = mode.code === "deposit" ? body.depositBps : null;
     const bookingFeeMinor = mode.code === "booking_fee" ? body.bookingFeeMinor : null;
 
@@ -409,7 +408,12 @@ export async function vendorRoutes(app: FastifyInstance): Promise<void> {
     const currency = staticCache.currencies.find((c) => c.code === body.currencyCode);
     if (!currency) return reply.code(400).send({ error: "Unknown currency" });
     if (!staticCache.country(body.countryId)) return reply.code(400).send({ error: "Unknown country" });
-    const cityId = resolveCityId(body.countryId, body.cityName);
+    const cityId = await ensureCity({
+      countryId: body.countryId,
+      name: body.cityName,
+      lat: body.lat,
+      lng: body.lng,
+    });
     const depositBps = mode.code === "deposit" ? body.depositBps : null;
     const bookingFeeMinor = mode.code === "booking_fee" ? body.bookingFeeMinor : null;
     const before = await queryOne<{ is_published: number }>("SELECT is_published FROM spas WHERE id = ?", [spaId]);

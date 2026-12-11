@@ -44,6 +44,8 @@ CREATE TABLE cities (
   name VARCHAR(100) NOT NULL,
   lat DECIMAL(9,6) NOT NULL,
   lng DECIMAL(9,6) NOT NULL,
+  photo_url VARCHAR(500) NULL,
+  show_on_home TINYINT(1) NOT NULL DEFAULT 0,
   UNIQUE KEY uq_city (country_id, name),
   CONSTRAINT fk_city_country FOREIGN KEY (country_id) REFERENCES countries(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
