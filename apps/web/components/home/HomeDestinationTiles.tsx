@@ -46,7 +46,7 @@ export function HomeDestinationTiles({ cities }: { cities: City[] }) {
                 </span>
               )}
             </span>
-            <span className="mt-2 block text-sm font-medium text-veda-900">{city.name}</span>
+            <span className="mt-2 block text-center text-base font-bold text-veda-900">{city.name}</span>
           </Link>
         );
       })}
