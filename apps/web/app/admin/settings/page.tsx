@@ -72,11 +72,11 @@ export default function AdminSettingsPage() {
   }
 
   if (status === "loading" || !loaded) {
-    return <div className="mx-auto max-w-xl px-4 py-16 text-foreground/60">Loading…</div>;
+    return <div className="mx-auto max-w-3xl px-4 py-16 text-foreground/60">Loading…</div>;
   }
 
   return (
-    <div className="mx-auto max-w-xl px-4 py-8">
+    <div className="mx-auto max-w-3xl px-4 py-8">
       <p className="text-sm">
         <Link href="/admin" className="text-veda-700 underline hover:text-veda-900">
           Admin dashboard
@@ -88,6 +88,10 @@ export default function AdminSettingsPage() {
         {" · "}
         <Link href="/admin/accommodation-types" className="text-veda-700 underline hover:text-veda-900">
           Accommodation types
+        </Link>
+        {" · "}
+        <Link href="/admin/dietary-options" className="text-veda-700 underline hover:text-veda-900">
+          Dietary options
         </Link>
         {" · "}
         <Link href="/admin/medical-conditions" className="text-veda-700 underline hover:text-veda-900">

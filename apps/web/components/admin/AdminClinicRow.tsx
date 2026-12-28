@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import type { VendorStatus } from "@vedic/shared";
+import { normalizeHttpUrl, type VendorStatus } from "@vedic/shared";
 import type { FeaturedClinicTarget } from "@/components/admin/FeaturedClinicModal";
 import { RatingStars } from "@/components/RatingStars";
 import { shortDate } from "@/lib/format";
@@ -50,9 +50,7 @@ const ORIGIN_BADGE: Record<AdminSpa["origin"], string> = {
 };
 
 function websiteHref(url: string): string {
-  const trimmed = url.trim();
-  if (/^https?:\/\//i.test(trimmed)) return trimmed;
-  return `https://${trimmed}`;
+  return normalizeHttpUrl(url) ?? url.trim();
 }
 
 export function AdminClinicRow({

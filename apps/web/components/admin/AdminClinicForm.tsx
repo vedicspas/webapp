@@ -16,7 +16,7 @@ import {
   type DuplicateClinicMatch,
 } from "@/components/admin/DuplicateClinicModal";
 import { ON_REQUEST_LABELS, WEEKDAYS, shortDate } from "@/lib/format";
-import type { OnRequestFlag } from "@vedic/shared";
+import { isHttpUrl, normalizeHttpUrl, type OnRequestFlag } from "@vedic/shared";
 
 const input = "mt-1 w-full rounded-lg border border-veda-200 px-3 py-2 text-sm";
 const label = "block text-sm font-medium";
@@ -269,7 +269,7 @@ export function AdminClinicForm({ mode, spaId }: { mode: "create" | "edit"; spaI
       lng: lngNum != null && Number.isFinite(lngNum) ? lngNum : null,
       phone: phone.trim() || null,
       email: email.trim() || null,
-      website: website.trim() || null,
+      website: normalizeHttpUrl(website),
       isPublished,
       amenityIds,
       amenitiesOther: amenitiesOtherOn ? amenitiesOther : "",
@@ -300,6 +300,10 @@ export function AdminClinicForm({ mode, spaId }: { mode: "create" | "edit"; spaI
   }
 
   async function saveClinic(confirmDuplicate = false) {
+    if (website.trim() && !isHttpUrl(website)) {
+      toast("Enter a valid website link", "error");
+      return;
+    }
     setBusy(true);
     try {
       if (mode === "create") {
@@ -454,7 +458,15 @@ export function AdminClinicForm({ mode, spaId }: { mode: "create" | "edit"; spaI
           </div>
           <label className={label}>
             Website
-            <input className={input} value={website} onChange={(e) => setWebsite(e.target.value)} />
+            <input
+              className={input}
+              type="text"
+              inputMode="url"
+              autoComplete="url"
+              placeholder="yourclinic.com"
+              value={website}
+              onChange={(e) => setWebsite(e.target.value)}
+            />
           </label>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={isPublished} onChange={(e) => setIsPublished(e.target.checked)} />
@@ -542,6 +554,9 @@ export function AdminClinicForm({ mode, spaId }: { mode: "create" | "edit"; spaI
               suggestions={(meta?.dietaryOptions ?? []).map((d) => d.name)}
               placeholder="Type a diet"
             />
+            <p className="mt-1 text-xs font-normal text-foreground/55">
+              Names you add here are saved as admin options and appear in the picker for all clinics.
+            </p>
           </div>
           <label className={label}>
             Accessibility

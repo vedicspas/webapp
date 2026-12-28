@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { normalizeTreatmentDescription } from "@vedic/shared";
+import { optionalHttpUrl } from "../lib/httpUrl.js";
 import { execute, query, queryOne } from "../db/pool.js";
 import { staticCache } from "../cache/staticCache.js";
 import { requireAuth } from "../plugins/auth.js";
@@ -73,29 +74,6 @@ async function assertSpaOwnership(
   }
   return true;
 }
-
-function isHttpUrl(value: string): boolean {
-  try {
-    const url = new URL(value);
-    return url.protocol === "http:" || url.protocol === "https:";
-  } catch {
-    return false;
-  }
-}
-
-const optionalHttpUrl = z
-  .union([z.string(), z.null()])
-  .optional()
-  .transform((value) => {
-    const trimmed = (value ?? "").trim();
-    return trimmed === "" ? null : trimmed;
-  })
-  .refine((value) => value === null || value.length <= 500, {
-    message: "URL is too long",
-  })
-  .refine((value) => value === null || isHttpUrl(value), {
-    message: "Enter a valid URL starting with https://",
-  });
 
 const spaBodySchema = z.object({
   name: z.string().min(3).max(160),
@@ -372,7 +350,7 @@ export async function vendorRoutes(app: FastifyInstance): Promise<void> {
         currency.id, body.isPublished ? 1 : 0, body.isPublished ? new Date() : null,
       ]
     );
-    await saveSpaStay(result.insertId, body);
+    await saveSpaStay(result.insertId, { ...body, dietaryCreatedBy: "store" });
     await replaceSpaAmenities(result.insertId, body.amenityIds);
     await saveSpaNameLists(result.insertId, { amenitiesOther: body.amenitiesOther });
     const owner = await loadSpaOwner(result.insertId);
@@ -434,7 +412,7 @@ export async function vendorRoutes(app: FastifyInstance): Promise<void> {
         currency.id, body.isPublished ? 1 : 0, body.isPublished ? 1 : 0, spaId,
       ]
     );
-    await saveSpaStay(spaId, body);
+    await saveSpaStay(spaId, { ...body, dietaryCreatedBy: "store" });
     await replaceSpaAmenities(spaId, body.amenityIds);
     await saveSpaNameLists(spaId, { amenitiesOther: body.amenitiesOther });
     if (body.isPublished && !before?.is_published) {

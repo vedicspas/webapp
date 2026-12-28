@@ -49,7 +49,11 @@ async function applyPatches(conn: mysql.Connection): Promise<void> {
     conn,
     `CREATE TABLE IF NOT EXISTS dietary_options (
       id SMALLINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
-      name VARCHAR(80) NOT NULL UNIQUE
+      name VARCHAR(80) NOT NULL UNIQUE,
+      origin ENUM('admin','store') NOT NULL DEFAULT 'admin',
+      is_active TINYINT(1) NOT NULL DEFAULT 1,
+      is_suspended TINYINT(1) NOT NULL DEFAULT 0,
+      is_deleted TINYINT(1) NOT NULL DEFAULT 0
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`
   );
   await run(
@@ -631,6 +635,14 @@ async function applyPatches(conn: mysql.Connection): Promise<void> {
      SET short_description = 'Urban Ayurvedic day clinic with doctor-led treatment plans.'
      WHERE short_description = 'Urban Ayurvedic day spa with doctor-led treatment plans.'`
   );
+
+  await run(
+    conn,
+    "ALTER TABLE dietary_options ADD COLUMN IF NOT EXISTS origin ENUM('admin','store') NOT NULL DEFAULT 'admin'"
+  );
+  await run(conn, "ALTER TABLE dietary_options ADD COLUMN IF NOT EXISTS is_active TINYINT(1) NOT NULL DEFAULT 1");
+  await run(conn, "ALTER TABLE dietary_options ADD COLUMN IF NOT EXISTS is_suspended TINYINT(1) NOT NULL DEFAULT 0");
+  await run(conn, "ALTER TABLE dietary_options ADD COLUMN IF NOT EXISTS is_deleted TINYINT(1) NOT NULL DEFAULT 0");
 
   console.log("Schema patches applied.");
 }

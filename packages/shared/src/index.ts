@@ -391,3 +391,25 @@ export interface SessionUser {
   role: RoleCode;
   avatarUrl: string | null;
 }
+
+/** Prefix https:// when the user omitted a scheme; do not duplicate http(s)://. Empty → null. */
+export function normalizeHttpUrl(value: string | null | undefined): string | null {
+  let raw = String(value ?? "").trim();
+  if (!raw) return null;
+  raw = raw.replace(/^(?:https?:\/\/)+/i, (match) => match.match(/^https?:\/\//i)?.[0] ?? "https://");
+  if (/^https?:\/\//i.test(raw)) return raw;
+  if (raw.startsWith("//")) return `https:${raw}`;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(raw)) return raw;
+  return `https://${raw}`;
+}
+
+export function isHttpUrl(value: string | null | undefined): boolean {
+  const href = normalizeHttpUrl(value);
+  if (!href) return false;
+  try {
+    const url = new URL(href);
+    return url.protocol === "http:" || url.protocol === "https:";
+  } catch {
+    return false;
+  }
+}

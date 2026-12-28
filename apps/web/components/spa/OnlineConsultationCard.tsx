@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useSession } from "next-auth/react";
+import { isHttpUrl, normalizeHttpUrl } from "@vedic/shared";
 import { ReviewAuthLightbox } from "@/components/spa/ReviewAuthLightbox";
 import { toast } from "@/stores/toastStore";
 
@@ -12,15 +13,8 @@ function pendingKey(slug: string) {
 }
 
 function httpUrl(value: string | null | undefined): string | null {
-  const trimmed = (value ?? "").trim();
-  if (!trimmed) return null;
-  try {
-    const url = new URL(trimmed);
-    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
-    return trimmed;
-  } catch {
-    return null;
-  }
+  const href = normalizeHttpUrl(value);
+  return href && isHttpUrl(href) ? href : null;
 }
 
 interface ContactDetails {

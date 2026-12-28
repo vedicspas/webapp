@@ -35,6 +35,7 @@ interface Stats {
   contactUnread: number;
   claimsPending: number;
   inquiries: number;
+  dietaryPending: number;
 }
 
 interface AdminVendor {
@@ -616,6 +617,9 @@ export default function AdminPage() {
           </Link>
           <Link href="/admin/accommodation-types" className="text-veda-700 underline hover:text-veda-900">
             Accommodation types
+          </Link>
+          <Link href="/admin/dietary-options" className="text-veda-700 underline hover:text-veda-900">
+            Dietary options{stats?.dietaryPending ? ` (${stats.dietaryPending})` : ""}
           </Link>
           <Link href="/admin/medical-conditions" className="text-veda-700 underline hover:text-veda-900">
             Medical conditions

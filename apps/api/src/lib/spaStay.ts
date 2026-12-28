@@ -16,7 +16,7 @@ function asFlag(value: unknown): OnRequestFlag | null {
   return value === "on_request" || value === "not_available" ? value : null;
 }
 
-async function upsertNames(table: "languages" | "dietary_options", names: string[]): Promise<number[]> {
+async function upsertNames(table: "languages", names: string[]): Promise<number[]> {
   const ids: number[] = [];
   let created = false;
   for (const raw of names) {
@@ -28,6 +28,32 @@ async function upsertNames(table: "languages" | "dietary_options", names: string
       continue;
     }
     const result = await execute(`INSERT INTO ${table} (name) VALUES (?)`, [name]);
+    ids.push(result.insertId);
+    created = true;
+  }
+  if (created) await staticCache.reload();
+  return ids;
+}
+
+async function upsertDietaryNames(names: string[], createdBy: "admin" | "store"): Promise<number[]> {
+  const ids: number[] = [];
+  let created = false;
+  for (const raw of names) {
+    const name = raw.trim().replace(/\s+/g, " ").slice(0, 80);
+    if (!name) continue;
+    const existing = await queryOne<{ id: number }>(
+      "SELECT id FROM dietary_options WHERE LOWER(name) = ?",
+      [name.toLowerCase()]
+    );
+    if (existing) {
+      ids.push(existing.id);
+      continue;
+    }
+    const result = await execute(
+      `INSERT INTO dietary_options (name, origin, is_active, is_suspended, is_deleted)
+       VALUES (?, ?, ?, 0, 0)`,
+      [name, createdBy, createdBy === "admin" ? 1 : 0]
+    );
     ids.push(result.insertId);
     created = true;
   }
@@ -95,6 +121,7 @@ export async function saveSpaStay(
   input: {
     languages?: string[];
     dietaryOptions?: string[];
+    dietaryCreatedBy?: "admin" | "store";
     airportPickup?: OnRequestFlag | null;
     accommodationTypeIds?: number[];
     accommodationOther?: string | null;
@@ -103,7 +130,7 @@ export async function saveSpaStay(
   }
 ): Promise<void> {
   const languageIds = await upsertNames("languages", input.languages ?? []);
-  const dietIds = await upsertNames("dietary_options", input.dietaryOptions ?? []);
+  const dietIds = await upsertDietaryNames(input.dietaryOptions ?? [], input.dietaryCreatedBy ?? "store");
   const masterIds = new Set(staticCache.accommodationTypes.map((t) => t.id));
   const accommodationIds = [...new Set(input.accommodationTypeIds ?? [])].filter((id) => masterIds.has(id));
   await replaceJunction(spaId, "spa_languages", "language_id", languageIds);

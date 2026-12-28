@@ -63,7 +63,11 @@ CREATE TABLE languages (
 
 CREATE TABLE dietary_options (
   id SMALLINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
-  name VARCHAR(80) NOT NULL UNIQUE
+  name VARCHAR(80) NOT NULL UNIQUE,
+  origin ENUM('admin','store') NOT NULL DEFAULT 'admin',
+  is_active TINYINT(1) NOT NULL DEFAULT 1,
+  is_suspended TINYINT(1) NOT NULL DEFAULT 0,
+  is_deleted TINYINT(1) NOT NULL DEFAULT 0
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE accommodation_types (

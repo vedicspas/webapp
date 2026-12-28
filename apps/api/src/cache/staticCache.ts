@@ -106,7 +106,11 @@ class StaticCache {
       query<Currency>("SELECT id, code, symbol FROM currencies"),
       query<Role>("SELECT id, code FROM roles"),
       query<NamedLookup>("SELECT id, name FROM languages ORDER BY name").catch(() => []),
-      query<NamedLookup>("SELECT id, name FROM dietary_options ORDER BY name").catch(() => []),
+      query<NamedLookup>(
+        `SELECT id, name FROM dietary_options
+         WHERE is_deleted = 0 AND is_suspended = 0 AND is_active = 1
+         ORDER BY name`
+      ).catch(() => []),
       query<NamedLookup>("SELECT id, name FROM accommodation_types ORDER BY name").catch(() => []),
       query<MedicalConditionCategory>(
         `SELECT id, name, sort_order AS sortOrder

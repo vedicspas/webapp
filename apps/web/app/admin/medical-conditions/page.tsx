@@ -210,6 +210,10 @@ export default function AdminMedicalConditionsPage() {
         <Link href="/admin/accommodation-types" className="text-veda-700 underline hover:text-veda-900">
           Accommodation types
         </Link>
+        {" · "}
+        <Link href="/admin/dietary-options" className="text-veda-700 underline hover:text-veda-900">
+          Dietary options
+        </Link>
       </p>
       <h1 className="mt-3 text-2xl font-bold text-veda-900">Medical conditions</h1>
       <p className="mt-2 text-sm text-foreground/60">

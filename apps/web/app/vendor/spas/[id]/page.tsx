@@ -15,7 +15,7 @@ import { easeScrollTo } from "@/lib/smoothScroll";
 import { DateField } from "@/components/DateField";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { VendorEditNav } from "@/components/vendor/VendorEditNav";
-import type { OnRequestFlag, StaticMeta } from "@vedic/shared";
+import { isHttpUrl, normalizeHttpUrl, type OnRequestFlag, type StaticMeta } from "@vedic/shared";
 
 interface VendorProgramBatch {
   id: number;
@@ -193,15 +193,6 @@ const EMPTY: SpaForm = {
 
 const input = "w-full rounded-lg border border-veda-200 px-3 py-2 text-sm";
 const label = "block text-sm font-medium";
-
-function isHttpUrl(value: string): boolean {
-  try {
-    const url = new URL(value.trim());
-    return url.protocol === "http:" || url.protocol === "https:";
-  } catch {
-    return false;
-  }
-}
 
 export default function VendorSpaEditPage() {
   const { id } = useParams<{ id: string }>();
@@ -418,14 +409,14 @@ export default function VendorSpaEditPage() {
         return;
       }
     }
-    const website = form.website?.trim() || null;
-    const onlineConsultationUrl = form.onlineConsultationUrl?.trim() || null;
-    if (website && !isHttpUrl(website)) {
-      toast("Enter a valid website link starting with https://", "error");
+    const website = normalizeHttpUrl(form.website);
+    const onlineConsultationUrl = normalizeHttpUrl(form.onlineConsultationUrl);
+    if (form.website?.trim() && !isHttpUrl(form.website)) {
+      toast("Enter a valid website link", "error");
       return;
     }
-    if (onlineConsultationUrl && !isHttpUrl(onlineConsultationUrl)) {
-      toast("Enter a valid online consultation link starting with https://", "error");
+    if (form.onlineConsultationUrl?.trim() && !isHttpUrl(form.onlineConsultationUrl)) {
+      toast("Enter a valid online consultation link", "error");
       return;
     }
     setBusy(true);
@@ -892,9 +883,10 @@ export default function VendorSpaEditPage() {
             Website link
             <input
               className={input}
-              type="url"
+              type="text"
               inputMode="url"
-              placeholder="https://yourclinic.com"
+              autoComplete="url"
+              placeholder="yourclinic.com"
               value={form.website ?? ""}
               onChange={(e) => set({ website: e.target.value })}
             />
@@ -986,6 +978,9 @@ export default function VendorSpaEditPage() {
             suggestions={(meta.dietaryOptions ?? []).map((d) => d.name)}
             placeholder="Type a diet"
           />
+          <p className="mt-1 text-xs font-normal text-foreground/55">
+            New names you type stay on this listing until an admin activates them for other clinics.
+          </p>
         </div>
         <label className={label}>
           Accessibility
@@ -1669,9 +1664,10 @@ export default function VendorSpaEditPage() {
               Online consultation booking or contact link (optional)
               <input
                 className={input}
-                type="url"
+                type="text"
                 inputMode="url"
-                placeholder="e.g. https://yourclinic.com/book-consultation"
+                autoComplete="url"
+                placeholder="e.g. yourclinic.com/book-consultation"
                 value={form.onlineConsultationUrl ?? ""}
                 onChange={(e) => set({ onlineConsultationUrl: e.target.value })}
               />

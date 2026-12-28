@@ -1,6 +1,13 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import type { FeaturedSpaSummary, OpenHours, SpaDetail, Treatment } from "@vedic/shared";
+import {
+  isHttpUrl,
+  normalizeHttpUrl,
+  type FeaturedSpaSummary,
+  type OpenHours,
+  type SpaDetail,
+  type Treatment,
+} from "@vedic/shared";
 import { execute, query, queryOne } from "../db/pool.js";
 import { requireAuth } from "../plugins/auth.js";
 import { staticCache } from "../cache/staticCache.js";
@@ -430,13 +437,6 @@ export async function spaRoutes(app: FastifyInstance): Promise<void> {
 }
 
 function httpUrlOrNull(value: string | null | undefined): string | null {
-  const trimmed = (value ?? "").trim();
-  if (!trimmed) return null;
-  try {
-    const url = new URL(trimmed);
-    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
-    return trimmed;
-  } catch {
-    return null;
-  }
+  const href = normalizeHttpUrl(value);
+  return href && isHttpUrl(href) ? href : null;
 }

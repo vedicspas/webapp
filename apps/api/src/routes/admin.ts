@@ -26,6 +26,7 @@ import { ensureCity } from "../lib/cities.js";
 import { decodeNameList } from "../lib/nameList.js";
 import { loadSpaEditLog, recordSpaAdminEdit } from "../lib/spaEditLog.js";
 import { DUPLICATE_CLINIC_CODE, findDuplicateClinics } from "../lib/clinicDuplicate.js";
+import { optionalHttpUrl } from "../lib/httpUrl.js";
 
 async function requireAdmin(request: FastifyRequest, reply: FastifyReply): Promise<void> {
   if (request.method === "OPTIONS") return;
@@ -125,7 +126,9 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
         (SELECT COUNT(*) FROM reviews) AS reviews,
         (SELECT COUNT(*) FROM contact_messages WHERE is_read = 0) AS contactUnread,
         (SELECT COUNT(*) FROM spa_claims WHERE status = 'pending') AS claimsPending,
-        (SELECT COUNT(*) FROM spa_inquiries) AS inquiries
+        (SELECT COUNT(*) FROM spa_inquiries) AS inquiries,
+        (SELECT COUNT(*) FROM dietary_options
+          WHERE is_deleted = 0 AND is_suspended = 0 AND is_active = 0) AS dietaryPending
     `);
     return row;
   });
@@ -801,6 +804,180 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
     return { ok: true };
   });
 
+  type DietaryRow = {
+    id: number;
+    name: string;
+    origin: "admin" | "store";
+    is_active: number;
+    is_suspended: number;
+    is_deleted: number;
+    usageCount: number;
+  };
+
+  function mapDietary(row: DietaryRow) {
+    const isActive = Boolean(row.is_active);
+    const isSuspended = Boolean(row.is_suspended);
+    const isDeleted = Boolean(row.is_deleted);
+    const status = isDeleted ? "deleted" : isSuspended ? "suspended" : isActive ? "active" : "pending";
+    return {
+      id: row.id,
+      name: row.name,
+      origin: row.origin,
+      isActive,
+      isSuspended,
+      isDeleted,
+      status: status as "pending" | "active" | "suspended" | "deleted",
+      usageCount: Number(row.usageCount),
+    };
+  }
+
+  async function loadDietary(id: number) {
+    return queryOne<DietaryRow>(
+      `SELECT d.id, d.name, d.origin, d.is_active, d.is_suspended, d.is_deleted,
+         COUNT(sd.spa_id) AS usageCount
+       FROM dietary_options d
+       LEFT JOIN spa_dietary_options sd ON sd.dietary_option_id = d.id
+       WHERE d.id = ?
+       GROUP BY d.id, d.name, d.origin, d.is_active, d.is_suspended, d.is_deleted`,
+      [id]
+    );
+  }
+
+  app.get("/admin/dietary-options", async () => {
+    const rows = await query<DietaryRow>(
+      `SELECT d.id, d.name, d.origin, d.is_active, d.is_suspended, d.is_deleted,
+         COUNT(sd.spa_id) AS usageCount
+       FROM dietary_options d
+       LEFT JOIN spa_dietary_options sd ON sd.dietary_option_id = d.id
+       GROUP BY d.id, d.name, d.origin, d.is_active, d.is_suspended, d.is_deleted
+       ORDER BY
+         CASE
+           WHEN d.is_deleted = 1 THEN 3
+           WHEN d.is_suspended = 1 THEN 2
+           WHEN d.is_active = 0 THEN 0
+           ELSE 1
+         END,
+         d.name`
+    );
+    return rows.map(mapDietary);
+  });
+
+  app.post("/admin/dietary-options", async (request, reply) => {
+    const body = z.object({ name: z.string().min(2).max(80) }).parse(request.body);
+    const name = body.name.trim().replace(/\s+/g, " ");
+    if (name.length < 2) return reply.code(400).send({ error: "Enter a dietary option name." });
+    const existing = await queryOne<{ id: number; is_active: number; is_deleted: number; is_suspended: number }>(
+      "SELECT id, is_active, is_deleted, is_suspended FROM dietary_options WHERE LOWER(name) = ?",
+      [name.toLowerCase()]
+    );
+    if (existing) {
+      if (!existing.is_active || existing.is_deleted || existing.is_suspended) {
+        await execute(
+          "UPDATE dietary_options SET is_active = 1, is_suspended = 0, is_deleted = 0 WHERE id = ?",
+          [existing.id]
+        );
+        await staticCache.reload();
+        const row = await loadDietary(existing.id);
+        return row ? mapDietary(row) : { id: existing.id, name };
+      }
+      return reply.code(409).send({ error: "That dietary option already exists." });
+    }
+    try {
+      const result = await execute(
+        `INSERT INTO dietary_options (name, origin, is_active, is_suspended, is_deleted)
+         VALUES (?, 'admin', 1, 0, 0)`,
+        [name]
+      );
+      await staticCache.reload();
+      return reply.code(201).send({
+        id: result.insertId,
+        name,
+        origin: "admin",
+        isActive: true,
+        isSuspended: false,
+        isDeleted: false,
+        status: "active",
+        usageCount: 0,
+      });
+    } catch (err) {
+      if ((err as { code?: string }).code === "ER_DUP_ENTRY") {
+        return reply.code(409).send({ error: "That dietary option already exists." });
+      }
+      throw err;
+    }
+  });
+
+  app.patch("/admin/dietary-options/:id", async (request, reply) => {
+    const id = Number((request.params as { id: string }).id);
+    const body = z.object({ name: z.string().min(2).max(80) }).parse(request.body);
+    const name = body.name.trim().replace(/\s+/g, " ");
+    if (name.length < 2) return reply.code(400).send({ error: "Enter a dietary option name." });
+    const existing = await loadDietary(id);
+    if (!existing) return reply.code(404).send({ error: "Dietary option not found" });
+    try {
+      await execute("UPDATE dietary_options SET name = ? WHERE id = ?", [name, id]);
+      await staticCache.reload();
+      const row = await loadDietary(id);
+      return row ? mapDietary(row) : { id, name };
+    } catch (err) {
+      if ((err as { code?: string }).code === "ER_DUP_ENTRY") {
+        return reply.code(409).send({ error: "That dietary option already exists." });
+      }
+      throw err;
+    }
+  });
+
+  app.post("/admin/dietary-options/:id/activate", async (request, reply) => {
+    const id = Number((request.params as { id: string }).id);
+    const existing = await loadDietary(id);
+    if (!existing) return reply.code(404).send({ error: "Dietary option not found" });
+    await execute(
+      "UPDATE dietary_options SET is_active = 1, is_suspended = 0, is_deleted = 0 WHERE id = ?",
+      [id]
+    );
+    await staticCache.reload();
+    const row = await loadDietary(id);
+    return row ? mapDietary(row) : { ok: true };
+  });
+
+  app.post("/admin/dietary-options/:id/suspend", async (request, reply) => {
+    const id = Number((request.params as { id: string }).id);
+    const existing = await loadDietary(id);
+    if (!existing) return reply.code(404).send({ error: "Dietary option not found" });
+    await execute("UPDATE dietary_options SET is_suspended = 1 WHERE id = ?", [id]);
+    await staticCache.reload();
+    const row = await loadDietary(id);
+    return row ? mapDietary(row) : { ok: true };
+  });
+
+  app.post("/admin/dietary-options/:id/unsuspend", async (request, reply) => {
+    const id = Number((request.params as { id: string }).id);
+    const existing = await loadDietary(id);
+    if (!existing) return reply.code(404).send({ error: "Dietary option not found" });
+    await execute("UPDATE dietary_options SET is_suspended = 0 WHERE id = ?", [id]);
+    await staticCache.reload();
+    const row = await loadDietary(id);
+    return row ? mapDietary(row) : { ok: true };
+  });
+
+  app.delete("/admin/dietary-options/:id", async (request, reply) => {
+    const id = Number((request.params as { id: string }).id);
+    const existing = await loadDietary(id);
+    if (!existing) return reply.code(404).send({ error: "Dietary option not found" });
+    await execute("UPDATE dietary_options SET is_deleted = 1 WHERE id = ?", [id]);
+    await staticCache.reload();
+    return { ok: true };
+  });
+
+  app.post("/admin/dietary-options/:id/restore", async (request, reply) => {
+    const id = Number((request.params as { id: string }).id);
+    const result = await execute("UPDATE dietary_options SET is_deleted = 0 WHERE id = ?", [id]);
+    if (result.affectedRows === 0) return reply.code(404).send({ error: "Dietary option not found" });
+    await staticCache.reload();
+    const row = await loadDietary(id);
+    return row ? mapDietary(row) : { ok: true };
+  });
+
   type AdminCityRow = {
     id: number;
     countryId: number;
@@ -1185,7 +1362,7 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
     lng: z.number().min(-180).max(180).nullable().optional(),
     phone: z.string().trim().max(32).nullable().optional(),
     email: z.union([z.string().email(), z.literal("")]).nullable().optional(),
-    website: z.union([z.string().url(), z.literal("")]).nullable().optional(),
+    website: optionalHttpUrl,
     isPublished: z.boolean().optional().default(true),
     amenityIds: z.array(z.number().int().positive()).optional().default([]),
     amenitiesOther: z.union([z.string(), z.array(z.string())]).optional().default([]),
@@ -1336,7 +1513,7 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
       ]
     );
     const spaId = result.insertId;
-    await saveSpaStay(spaId, body);
+    await saveSpaStay(spaId, { ...body, dietaryCreatedBy: "admin" });
     await replaceSpaAmenities(spaId, body.amenityIds);
     await saveSpaNameLists(spaId, {
       amenitiesOther: body.amenitiesOther,
@@ -1485,7 +1662,7 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
     );
     if (result.affectedRows === 0) return reply.code(404).send({ error: "Clinic not found" });
 
-    await saveSpaStay(spaId, body);
+    await saveSpaStay(spaId, { ...body, dietaryCreatedBy: "admin" });
     await replaceSpaAmenities(spaId, body.amenityIds);
     await saveSpaNameLists(spaId, {
       amenitiesOther: body.amenitiesOther,
