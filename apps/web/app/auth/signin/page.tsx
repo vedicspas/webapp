@@ -63,8 +63,8 @@ function SignInForm() {
       <h1 className="text-2xl font-bold text-veda-900">Welcome back</h1>
       <p className="mt-1 text-sm text-foreground/60">
         {intent === "vendor"
-          ? "Sign in to list your spa. New accounts from this flow start as a vendor."
-          : "Sign in to book treatments and save spas."}
+          ? "Sign in to list your clinic. New accounts from this flow start as a vendor."
+          : "Sign in to book treatments and save clinics."}
       </p>
 
       <form onSubmit={submit} className="mt-6 space-y-3">

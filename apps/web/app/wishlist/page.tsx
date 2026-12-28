@@ -32,7 +32,7 @@ export default function WishlistPage() {
           <Link href="/auth/signin" className="text-veda-600 underline">
             Sign in
           </Link>{" "}
-          to save spas you love.
+          to save clinics you love.
         </p>
       </div>
     );
@@ -49,7 +49,7 @@ export default function WishlistPage() {
         <p className="mt-4 text-foreground/60">
           Nothing saved yet.{" "}
           <Link href="/spas" className="text-veda-600 underline">
-            Browse spas
+            Browse clinics
           </Link>{" "}
           and tap the heart to save them.
         </p>

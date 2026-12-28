@@ -35,11 +35,11 @@ function usd(minor: number): string {
 }
 
 function paymentStatus(b: VendorBooking): string {
-  if (b.paymentModeCode === "pay_at_spa" && b.paidMinor <= 0) return "Pay at the spa";
+  if (b.paymentModeCode === "pay_at_spa" && b.paidMinor <= 0) return "Pay at the clinic";
   if (b.statusCode === "pending_payment" && b.paidMinor <= 0) return "Pending payment";
-  if (b.paidMinor <= 0) return "Pay at the spa";
+  if (b.paidMinor <= 0) return "Pay at the clinic";
   if (b.paidMinor >= b.totalMinor) return `Paid ${usd(b.paidMinor)}`;
-  return `${usd(b.paidMinor)} paid / rest at the spa`;
+  return `${usd(b.paidMinor)} paid / rest at the clinic`;
 }
 
 function BookingsInner() {

@@ -51,7 +51,7 @@ exposing it with a `NEXT_PUBLIC_` prefix is safe.
 ### 3. Create one collection per spa
 
 1. **Products → Collections → Create collection.**
-2. Title it after the spa (e.g. "Ganga Veda Ayurveda Center").
+2. Title it after the clinic (e.g. "Ganga Veda Ayurveda Center").
 3. Set the **handle** (URL slug, under "Search engine listing → Edit") to a short stable value,
    e.g. `ganga-veda`. **This handle is the link key.**
 4. Choose *Manual* collection type and add that spa's products, or use *Automated* with a
@@ -60,15 +60,15 @@ exposing it with a `NEXT_PUBLIC_` prefix is safe.
 5. Make sure the collection and its products are **published to the app's sales channel**
    (Availability → your custom app / Online Store).
 
-### 4. Link the collection to the spa
+### 4. Link the collection to the clinic
 
 Either:
 
-- **Vendor dashboard** (recommended): the vendor opens *Vendor dashboard → Edit spa → Shop* and
+- **Vendor dashboard** (recommended): the vendor opens *Vendor dashboard → Edit clinic → Shop* and
   enters the collection handle, or
 - **SQL**: `UPDATE spas SET shopify_collection_handle = 'ganga-veda' WHERE slug = 'ganga-veda-rishikesh';`
 
-The products appear on the spa page within 10 minutes (or immediately after a redeploy).
+The products appear on the clinic page within 10 minutes (or immediately after a redeploy).
 
 ## Vendor payouts for product sales
 
@@ -85,5 +85,5 @@ Connect integration and paid out to the vendor's Stripe account directly.
 
 ## Testing without a real store
 
-Leave the Shopify env vars empty (or as the `your-store` placeholders): spa pages then show a
+Leave the Shopify env vars empty (or as the `your-store` placeholders): clinic pages then show a
 "product shop is being prepared" note instead of the shop section, and everything else works.

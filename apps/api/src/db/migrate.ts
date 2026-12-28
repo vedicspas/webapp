@@ -609,6 +609,29 @@ async function applyPatches(conn: mysql.Connection): Promise<void> {
     );
   }
 
+  await conn.query(
+    `UPDATE payment_modes
+     SET name = 'Pay at the clinic'
+     WHERE code = 'pay_at_spa' AND name = 'Pay at the spa'`
+  );
+  await conn.query(
+    `UPDATE payment_modes
+     SET description = 'A percentage deposit is charged online; the balance is paid at the clinic.'
+     WHERE code = 'deposit'
+       AND description = 'A percentage deposit is charged online; the balance is paid at the spa.'`
+  );
+  await conn.query(
+    `UPDATE payment_modes
+     SET description = 'A small fixed booking fee is charged online; the treatment is paid at the clinic.'
+     WHERE code = 'booking_fee'
+       AND description = 'A small fixed booking fee is charged online; the treatment is paid at the spa.'`
+  );
+  await conn.query(
+    `UPDATE spas
+     SET short_description = 'Urban Ayurvedic day clinic with doctor-led treatment plans.'
+     WHERE short_description = 'Urban Ayurvedic day spa with doctor-led treatment plans.'`
+  );
+
   console.log("Schema patches applied.");
 }
 

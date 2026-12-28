@@ -59,7 +59,7 @@ async function main() {
   await execute(sql, [
     kerala, marco, 5.0, 5.0, 5.0, 4.5, 5.0, 4.5, 5.0, 4.0, 4.0, 4.5, 5.0, 1,
     "The real deal",
-    "This is a proper Ayurvedic hospital, not a tourist spa. Strict but incredibly effective 14-night program with attentive doctors.",
+    "This is a proper Ayurvedic hospital, not a tourist clinic. Strict but incredibly effective 14-night program with attentive doctors.",
     "2025-12-01",
   ]);
   await execute(sql, [

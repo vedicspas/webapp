@@ -46,9 +46,9 @@ export { normalizeTreatmentDescription, treatmentDescriptionParagraphs } from "@
 
 export const PAYMENT_MODE_LABELS: Record<string, string> = {
   full_prepay: "Pay in full online",
-  deposit: "Deposit online, rest at the spa",
-  booking_fee: "Small booking fee, pay at the spa",
-  pay_at_spa: "Free reservation, pay at the spa",
+  deposit: "Deposit online, rest at the clinic",
+  booking_fee: "Small booking fee, pay at the clinic",
+  pay_at_spa: "Free reservation, pay at the clinic",
 };
 
 export function formatSpaAddress(parts: {

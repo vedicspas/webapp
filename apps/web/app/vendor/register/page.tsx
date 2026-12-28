@@ -52,7 +52,7 @@ function VendorRegisterForm() {
 
   return (
     <div className="mx-auto max-w-md px-4 py-12">
-      <h1 className="text-2xl font-bold text-veda-900">List your spa</h1>
+      <h1 className="text-2xl font-bold text-veda-900">List your clinic</h1>
       <p className="mt-1 text-sm text-foreground/60">
         Enter your business name to start listing. You will stay signed in.
       </p>

@@ -67,7 +67,7 @@ export async function inquiryRoutes(app: FastifyInstance): Promise<void> {
       "SELECT id, vendor_id, name, slug FROM spas WHERE slug = ? AND is_published = 1",
       [slug]
     );
-    if (!spa) return reply.code(404).send({ error: "Spa not found" });
+    if (!spa) return reply.code(404).send({ error: "Clinic not found" });
     if (spa.vendor_id != null) {
       return reply.code(409).send({ error: "This clinic already accepts appointment bookings" });
     }

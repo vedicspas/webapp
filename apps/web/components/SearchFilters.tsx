@@ -60,8 +60,8 @@ export function SearchFilters() {
           aria-pressed={Boolean(store.nearMe)}
           title={
             store.nearMe
-              ? `Showing spas within ${NEAR_ME_RADIUS_KM} km. Click to clear.`
-              : `Show spas within ${NEAR_ME_RADIUS_KM} km of you`
+              ? `Showing clinics within ${NEAR_ME_RADIUS_KM} km. Click to clear.`
+              : `Show clinics within ${NEAR_ME_RADIUS_KM} km of you`
           }
           className={`rounded-full px-4 py-2 text-sm ${
             store.nearMe

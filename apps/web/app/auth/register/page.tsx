@@ -12,12 +12,12 @@ const ROLES: { id: SignupRole; title: string; description: string }[] = [
   {
     id: "vendor",
     title: "Vendor / Clinic",
-    description: "List your spa / clinic",
+    description: "List your clinic",
   },
   {
     id: "visitor",
     title: "Visitor",
-    description: "Review spas, save favorites and book treatments.",
+    description: "Review clinics, save favorites and book treatments.",
   },
 ];
 

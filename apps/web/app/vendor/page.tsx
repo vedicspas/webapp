@@ -82,7 +82,7 @@ export default function VendorDashboardPage() {
         <Link href="/auth/signin" className="text-veda-600 underline">
           Sign in
         </Link>{" "}
-        to manage your spa.
+        to manage your clinic.
       </div>
     );
   }
@@ -90,7 +90,7 @@ export default function VendorDashboardPage() {
   if (notVendor) {
     return (
       <div className="mx-auto max-w-md px-4 py-16 text-center">
-        <h1 className="text-2xl font-bold text-veda-900">List your spa on AyurvedaAdvisor.com</h1>
+        <h1 className="text-2xl font-bold text-veda-900">List your clinic on AyurvedaAdvisor.com</h1>
         <p className="mt-2 text-foreground/60">
           Create a free vendor account to publish your center, take bookings and reply to reviews.
         </p>
@@ -98,7 +98,7 @@ export default function VendorDashboardPage() {
           href="/list-spa"
           className="mt-6 inline-block rounded-full bg-turmeric-400 px-6 py-2.5 font-semibold text-veda-900 hover:bg-turmeric-300"
         >
-          List your spa
+          List your clinic
         </Link>
       </div>
     );
@@ -144,7 +144,7 @@ export default function VendorDashboardPage() {
           <>
             <p className="mt-1 text-sm text-foreground/70">
               Connect a Stripe account to accept online prepayments and deposits. Until then, only
-              &ldquo;pay at spa&rdquo; and booking-fee reservations work.
+              &ldquo;pay at clinic&rdquo; and booking-fee reservations work.
             </p>
             <button
               onClick={onboardStripe}

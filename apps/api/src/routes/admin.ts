@@ -347,7 +347,7 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
         "SELECT s.vendor_id, v.status FROM spas s LEFT JOIN vendors v ON v.id = s.vendor_id WHERE s.id = ?",
         [spaId]
       );
-      if (!spa) return reply.code(404).send({ error: "Spa not found" });
+      if (!spa) return reply.code(404).send({ error: "Clinic not found" });
       if (spa.vendor_id != null && spa.status !== "approved") {
         return reply.code(409).send({ error: "Vendor is not approved" });
       }
@@ -362,7 +362,7 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
        WHERE id = ?`,
       [body.isPublished ? 1 : 0, body.isPublished ? 1 : 0, spaId]
     );
-    if (result.affectedRows === 0) return reply.code(404).send({ error: "Spa not found" });
+    if (result.affectedRows === 0) return reply.code(404).send({ error: "Clinic not found" });
     if (body.isPublished && !before?.is_published) {
       await notifySpaOwnerForPublish(spaId, true);
     }

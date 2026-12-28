@@ -8,7 +8,7 @@ import { UserMenu } from "@/components/UserMenu";
 import { useListingNavStore } from "@/stores/listingNavStore";
 
 const NAV = [
-  { href: "/spas", label: "Find a spa" },
+  { href: "/spas", label: "Find a clinic" },
   { href: "/wishlist", label: "Wishlist" },
   { href: "/account/bookings", label: "My bookings" },
 ];
@@ -43,7 +43,7 @@ export function Header() {
             </Link>
           ))}
           <Link href="/list-spa" className="hover:text-turmeric-200">
-            List a spa
+            List a clinic
           </Link>
           {user?.role === "vendor" || user?.role === "admin" ? (
             <Link href="/vendor" className="hover:text-turmeric-200">
@@ -83,7 +83,7 @@ export function Header() {
             </Link>
           ))}
           <Link href="/list-spa" className="rounded px-2 py-2 hover:bg-white/10" onClick={() => setOpen(false)}>
-            List a spa
+            List a clinic
           </Link>
           {user?.role === "vendor" || user?.role === "admin" ? (
             <Link href="/vendor" className="rounded px-2 py-2 hover:bg-white/10" onClick={() => setOpen(false)}>

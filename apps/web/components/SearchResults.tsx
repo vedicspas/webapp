@@ -62,7 +62,7 @@ export function SearchResults() {
     <div className="mx-auto max-w-6xl px-4 py-6">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold text-veda-900">
-          {cityName ? `Ayurvedic spas in ${cityName}` : "Ayurvedic spas & retreats"}
+          {cityName ? `Ayurvedic clinics in ${cityName}` : "Ayurvedic clinics & retreats"}
           {!store.loading ? (
             <span className="ml-2 text-sm font-normal text-foreground/60">
               {store.total} found
@@ -94,8 +94,8 @@ export function SearchResults() {
           ) : store.results.length === 0 ? (
             <p className="py-16 text-center text-foreground/60">
               {store.nearMe
-                ? `No spas within ${NEAR_ME_RADIUS_KM} km of you. Click Near me again to show all listings.`
-                : "No spas match these filters yet. Try widening your search."}
+                ? `No clinics within ${NEAR_ME_RADIUS_KM} km of you. Click Near me again to show all listings.`
+                : "No clinics match these filters yet. Try widening your search."}
             </p>
           ) : (
             <div className="grid gap-5 pt-4 sm:grid-cols-2 lg:grid-cols-4">

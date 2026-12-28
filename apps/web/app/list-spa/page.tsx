@@ -6,7 +6,7 @@ import { useSession } from "next-auth/react";
 import { PageBusy } from "@/components/PageBusy";
 import { setVendorSignupIntent } from "@/lib/signupIntent";
 
-/** Entry point for listing a spa: sign in / register as vendor, then the listing editor. */
+/** Entry point for listing a clinic: sign in / register as vendor, then the listing editor. */
 export default function ListSpaPage() {
   const router = useRouter();
   const { data: session, status } = useSession();
@@ -26,5 +26,5 @@ export default function ListSpaPage() {
     router.replace("/vendor/register?next=/vendor/spas/new");
   }, [router, session?.appUser?.role, status]);
 
-  return <PageBusy label="Taking you to list your spa…" />;
+  return <PageBusy label="Taking you to list your clinic…" />;
 }

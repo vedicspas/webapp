@@ -86,9 +86,9 @@ async function main() {
   await execute(
     `INSERT IGNORE INTO payment_modes (code, name, description, requires_online_payment) VALUES
      ('full_prepay','Pay in full online','The full treatment price is charged online at booking time.', 1),
-     ('deposit','Deposit online','A percentage deposit is charged online; the balance is paid at the spa.', 1),
-     ('booking_fee','Booking fee','A small fixed booking fee is charged online; the treatment is paid at the spa.', 1),
-     ('pay_at_spa','Pay at the spa','Free reservation. Everything is paid on arrival.', 0)`,
+     ('deposit','Deposit online','A percentage deposit is charged online; the balance is paid at the clinic.', 1),
+     ('booking_fee','Booking fee','A small fixed booking fee is charged online; the treatment is paid at the clinic.', 1),
+     ('pay_at_spa','Pay at the clinic','Free reservation. Everything is paid on arrival.', 0)`,
     []
   );
 
@@ -220,7 +220,7 @@ async function main() {
       vendorId: vendor2,
       slug: "ceylon-veda-colombo",
       name: "Ceylon Veda Sanctuary",
-      short: "Urban Ayurvedic day spa with doctor-led treatment plans.",
+      short: "Urban Ayurvedic day clinic with doctor-led treatment plans.",
       city: "Colombo", state: "Western Province", lat: 6.9147, lng: 79.8730,
       mode: "pay_at_spa", currency: "USD",
       shopifyHandle: "ceylon-veda", amenities: [1, 2, 6, 10],
@@ -395,7 +395,7 @@ async function main() {
     spaIds.get("kerala-roots-kochi"), travelerBId, 5.0,
     5.0, 5.0, 4.5, 5.0, 4.5, 5.0, 4.0, 4.0, 4.5, 5.0,
     1, "The real deal",
-    "This is a proper Ayurvedic hospital, not a tourist spa. Strict but incredibly effective 14-night program with attentive doctors.",
+    "This is a proper Ayurvedic hospital, not a tourist clinic. Strict but incredibly effective 14-night program with attentive doctors.",
     "2025-12-01",
   ]);
   await insert(reviewInsert, [

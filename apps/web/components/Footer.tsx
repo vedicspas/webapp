@@ -7,23 +7,23 @@ export function Footer() {
         <div>
           <img src="/logo-ayurvedaadvisor.svg" alt="AyurvedaAdvisor" className="mb-2 h-8 w-auto" />
           <p>
-            Discover, review and book authentic Ayurvedic spas, panchakarma centers and wellness
+            Discover, review and book authentic Ayurvedic clinics, panchakarma centers and wellness
             retreats around the world.
           </p>
         </div>
         <div>
           <p className="mb-2 font-semibold text-white">Explore</p>
           <ul className="space-y-1">
-            <li><Link href="/spas" className="hover:text-white">All spas</Link></li>
+            <li><Link href="/spas" className="hover:text-white">All clinics</Link></li>
             <li><Link href="/spas?sort=rating" className="hover:text-white">Top rated</Link></li>
             <li><Link href="/wishlist" className="hover:text-white">Your wishlist</Link></li>
           </ul>
         </div>
         <div>
-          <p className="mb-2 font-semibold text-white">For spa owners</p>
+          <p className="mb-2 font-semibold text-white">For clinic owners</p>
           <ul className="space-y-1">
             <li><Link href="/vendor" className="hover:text-white">Vendor dashboard</Link></li>
-            <li><Link href="/list-spa" className="hover:text-white">List your spa</Link></li>
+            <li><Link href="/list-spa" className="hover:text-white">List your clinic</Link></li>
           </ul>
         </div>
         <div>

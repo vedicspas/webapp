@@ -106,7 +106,7 @@ export function HomeSearchBar() {
             if (q.trim().length >= 2 && suggestions.length > 0) setOpen(true);
           }}
           onKeyDown={onKeyDown}
-          placeholder="Clinic or spa name? | Where? | Treatments?"
+          placeholder="Clinic name? | Where? | Treatments?"
           className="w-full px-5 py-3.5 text-veda-900 outline-none"
           role="combobox"
           aria-autocomplete="list"
@@ -131,7 +131,7 @@ export function HomeSearchBar() {
           {loading && suggestions.length === 0 ? (
             <li className="px-5 py-3 text-sm text-foreground/60">Searching&hellip;</li>
           ) : suggestions.length === 0 ? (
-            <li className="px-5 py-3 text-sm text-foreground/60">No matching spas</li>
+            <li className="px-5 py-3 text-sm text-foreground/60">No matching clinics</li>
           ) : (
             suggestions.map((spa, i) => (
               <li key={spa.id} role="option" aria-selected={i === active}>

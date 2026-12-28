@@ -54,7 +54,7 @@ export default function MyBookingsPage() {
           <p className="text-foreground/60">
             No bookings yet.{" "}
             <Link href="/spas" className="text-veda-600 underline">
-              Find a spa
+              Find a clinic
             </Link>{" "}
             to get started.
           </p>

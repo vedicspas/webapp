@@ -38,7 +38,7 @@ export async function questionRoutes(app: FastifyInstance): Promise<void> {
   app.get("/spas/:slug/questions", async (request, reply) => {
     const { slug } = request.params as { slug: string };
     const spa = await queryOne<{ id: number }>("SELECT id FROM spas WHERE slug = ?", [slug]);
-    if (!spa) return reply.code(404).send({ error: "Spa not found" });
+    if (!spa) return reply.code(404).send({ error: "Clinic not found" });
 
     const questions = await query<QuestionRow>(
       `SELECT q.id, q.spa_id, q.body, q.created_at,
@@ -86,7 +86,7 @@ export async function questionRoutes(app: FastifyInstance): Promise<void> {
     const body = z.object({ body: z.string().min(5) }).parse(request.body);
 
     const spa = await queryOne<{ id: number }>("SELECT id FROM spas WHERE slug = ?", [slug]);
-    if (!spa) return reply.code(404).send({ error: "Spa not found" });
+    if (!spa) return reply.code(404).send({ error: "Clinic not found" });
 
     const result = await execute("INSERT INTO questions (spa_id, user_id, body) VALUES (?,?,?)", [
       spa.id,

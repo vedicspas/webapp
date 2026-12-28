@@ -277,7 +277,7 @@ export function BookingWidget({ spa }: { spa: SpaDetail }) {
           </div>
           {date ? (
             <div className="mt-3">
-              <p className="text-sm font-medium">Available times (spa local time)</p>
+              <p className="text-sm font-medium">Available times (clinic local time)</p>
               {slots.length === 0 ? (
                 <p className="mt-1 text-sm text-foreground/60">No free slots on this date.</p>
               ) : (
@@ -413,11 +413,11 @@ export function BookingWidget({ spa }: { spa: SpaDetail }) {
           </p>
           <p className="flex justify-between text-veda-700">
             <span>Due now</span>
-            <strong>{payNow > 0 ? money(payNow, spa.currencyCode) : "Nothing - pay at the spa"}</strong>
+            <strong>{payNow > 0 ? money(payNow, spa.currencyCode) : "Nothing - pay at the clinic"}</strong>
           </p>
           {spa.paymentModeCode === "deposit" ? (
             <p className="text-xs text-foreground/60">
-              Balance of {money(totalMinor - payNow, spa.currencyCode)} is paid at the spa.
+              Balance of {money(totalMinor - payNow, spa.currencyCode)} is paid at the clinic.
             </p>
           ) : null}
         </div>

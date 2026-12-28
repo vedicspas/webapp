@@ -1,14 +1,14 @@
-# Vendor Guide — Running Your Spa on AyurvedaAdvisor.com
+# Vendor Guide — Running Your Clinic on AyurvedaAdvisor.com
 
-Everything a spa/health-center owner needs: registration, approval, building a listing, getting
+Everything a clinic/health-center owner needs: registration, approval, building a listing, getting
 paid, and day-to-day operations. Demo accounts (seeded data): `vendor1@vedicspas.test`,
 `vendor2@vedicspas.test`, or `vendor3@vedicspas.test`, password `password123` — each owns
-approved, published spas.
+approved, published clinics.
 
 ## 1. Becoming a vendor
 
 1. Create a normal account (or sign in) — every vendor account is also a user account.
-2. Go to **List your spa** in the header (`/vendor/register`), enter your business name, and
+2. Go to **List your clinic** in the header (`/vendor/register`), enter your business name, and
    submit. Your account is upgraded to the vendor role immediately.
 3. Your vendor account starts as **pending**. You can prepare everything — listing, photos,
    treatments, opening hours, even Stripe onboarding — but you cannot *publish* until a
@@ -39,7 +39,7 @@ in person — so booking-fee and pay-at-spa modes work even **without** Stripe o
 
 ## 4. Building your listing
 
-**Listings → Add spa** (`/vendor/spas/new`), or edit an existing one:
+**Listings → Add a clinic** (`/vendor/spas/new`), or edit an existing one:
 
 - **Essentials** — name, short description (search cards), full description, address, city
   (from the platform's destination list), and exact latitude/longitude (right-click your
@@ -47,7 +47,7 @@ in person — so booking-fee and pay-at-spa modes work even **without** Stripe o
   me" search.
 - **Contact** — phone, email, website.
 - **Payment policy** — choose one of the four modes and its parameter:
-  - *Pay at the spa* — no online payment; lowest friction, no protection against no-shows.
+  - *Pay at the clinic* — no online payment; lowest friction, no protection against no-shows.
   - *Booking fee* — guest pays a small flat fee online (you set the amount, e.g. $5) which is
     kept by the platform; deters no-shows without you needing Stripe.
   - *Deposit* — guest pays a percentage you choose (e.g. 20%) online, straight to your Stripe
@@ -59,9 +59,9 @@ in person — so booking-fee and pay-at-spa modes work even **without** Stripe o
   bookings.
 - **Shopify collection handle** — if the platform sells your herbs/products through its Shopify
   store, put your collection's handle here (e.g. `kerala-ayurveda-herbs`) and a shop section
-  appears on your spa page. See [`../SHOPIFY_SETUP.md`](../SHOPIFY_SETUP.md).
+  appears on your clinic page. See [`../SHOPIFY_SETUP.md`](../SHOPIFY_SETUP.md).
 - **Photos** — choose one or more JPEG/PNG/WebP/GIF files (max 8 MB each) and give each a
-  short title. Titles appear on the public spa gallery. Files are stored on the platform
+  short title. Titles appear on the public clinic gallery. Files are stored on the platform
   server disk; the first photo is your search card image.
 - **Opening hours** — set open/close per weekday; leave a day empty to be closed. These hours
   generate your bookable session slots, so keep them accurate.
@@ -89,7 +89,7 @@ guests but fully editable. Once published, your page appears in search within a 
 
 ## 5. Managing bookings (`/vendor/bookings`)
 
-Every booking across all your spas, newest first, with: booking code, guest name/email/phone,
+Every booking across all your clinics, newest first, with: booking code, guest name/email/phone,
 treatment, date/time, party size, total, **paid online** amount, and payment mode. Use the
 status actions:
 
@@ -99,14 +99,14 @@ status actions:
 - **Cancelled** — booking called off. For prepaid/deposit bookings, issue any refund from your
   own Stripe dashboard in V1 (an automated refund flow is a planned extension).
 
-Amounts due at the spa = total − paid online; collect these on arrival.
+Amounts due at the clinic = total − paid online; collect these on arrival.
 
 ## 6. Reviews & community (`/vendor/reviews`)
 
-All reviews across your spas, with a reply box under each. You get **one public response per
-review** — thank positive reviewers, address criticism factually. Responses appear on your spa
-page as "Response from <your business>". Also watch your spa page's **Q&A** section: answer
-signed in with your vendor account and your replies are badged "Spa owner". If a review is
+All reviews across your clinics, with a reply box under each. You get **one public response per
+review** — thank positive reviewers, address criticism factually. Responses appear on your clinic
+page as "Response from <your business>". Also watch your clinic page's **Q&A** section: answer
+signed in with your vendor account and your replies are badged "Clinic owner". If a review is
 abusive, contact the platform admin, who can remove it.
 
 ## 7. Vendor FAQ
@@ -117,6 +117,6 @@ abusive, contact the platform admin, who can remove it.
   then, use pay-at-spa or booking-fee mode.
 - **What does the platform charge?** A commission (default 7.5%) on money collected online for
   prepay/deposit bookings, and the flat booking fee in booking-fee mode. Payments settled
-  in person at your spa are never touched.
+  in person at your clinic are never touched.
 - **Can I have multiple locations?** Yes — each location is its own listing under one vendor
   account, with its own hours, treatments, payment mode, and Shopify collection.

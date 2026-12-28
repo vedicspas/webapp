@@ -131,7 +131,7 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
     if (reply.sent) return;
     const { slug } = request.params as { slug: string };
     const spa = await publishedSpa(slug);
-    if (!spa) return reply.code(404).send({ error: "Spa not found" });
+    if (!spa) return reply.code(404).send({ error: "Clinic not found" });
     if (spa.vendor_id != null) return reply.code(409).send({ error: "This clinic already has an owner" });
 
     const body = claimFields.parse(request.body);

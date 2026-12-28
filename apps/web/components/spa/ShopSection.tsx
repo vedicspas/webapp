@@ -2,7 +2,7 @@ import Image from "next/image";
 import type { ShopProduct } from "@/lib/shopify";
 
 /**
- * Herbs & spa products for this spa, pulled from the matching Shopify
+ * Herbs & products for this clinic, pulled from the matching Shopify
  * collection. Purchases go through Shopify checkout.
  */
 export function ShopSection({
@@ -18,7 +18,7 @@ export function ShopSection({
 
   return (
     <section className="mt-8">
-      <h2 className="text-lg font-semibold text-veda-900">Herbs &amp; spa products</h2>
+      <h2 className="text-lg font-semibold text-veda-900">Herbs &amp; products</h2>
       {products === null || products.length === 0 ? (
         <p className="mt-2 rounded-xl bg-veda-50 px-4 py-3 text-sm text-veda-700">
           {spaName}&rsquo;s product shop is being prepared. Check back soon.

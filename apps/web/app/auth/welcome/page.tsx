@@ -66,7 +66,7 @@ export default function WelcomePage() {
       {isVendor ? (
         <div className="mt-8">
           <Link href="/list-spa" className={primaryBtn}>
-            List your spa / clinic
+            List your clinic
           </Link>
         </div>
       ) : (
@@ -75,7 +75,7 @@ export default function WelcomePage() {
             Book an appointment
           </Link>
           <Link href="/spas" className={secondaryBtn}>
-            Find a spa / clinic
+            Find a clinic
           </Link>
           {hasBookings ? (
             <Link href="/account/bookings" className={secondaryBtn}>
@@ -83,7 +83,7 @@ export default function WelcomePage() {
             </Link>
           ) : null}
           <Link href="/list-spa" className="mt-4 inline-block text-sm text-foreground/50 hover:text-veda-700 hover:underline">
-            List your spa / clinic
+            List your clinic
           </Link>
         </div>
       )}

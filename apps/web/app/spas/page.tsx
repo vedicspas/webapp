@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { SearchResults } from "@/components/SearchResults";
 
-export const metadata: Metadata = { title: "Find Ayurvedic spas & retreats" };
+export const metadata: Metadata = { title: "Find Ayurvedic clinics & retreats" };
 
 export default function SpasPage() {
   return (

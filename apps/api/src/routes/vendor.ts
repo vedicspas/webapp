@@ -68,7 +68,7 @@ async function assertSpaOwnership(
 ): Promise<boolean> {
   const spa = await queryOne("SELECT id FROM spas WHERE id = ? AND vendor_id = ?", [spaId, vendorId]);
   if (!spa) {
-    reply.code(404).send({ error: "Spa not found" });
+    reply.code(404).send({ error: "Clinic not found" });
     return false;
   }
   return true;
@@ -462,7 +462,7 @@ export async function vendorRoutes(app: FastifyInstance): Promise<void> {
        FROM spas WHERE id = ? AND vendor_id = ?`,
       [spaId, vendor.id]
     );
-    if (!spa) return reply.code(404).send({ error: "Spa not found" });
+    if (!spa) return reply.code(404).send({ error: "Clinic not found" });
 
     const treatments = await query<{
       id: number;

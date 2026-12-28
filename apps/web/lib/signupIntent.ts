@@ -6,7 +6,7 @@ export function setSignupIntent(role: SignupRole): void {
   document.cookie = `${COOKIE}=${role}; Path=/; Max-Age=600; SameSite=Lax`;
 }
 
-/** Remember that this browser session started from "List a spa". */
+/** Remember that this browser session started from "List a clinic". */
 export function setVendorSignupIntent(): void {
   setSignupIntent("vendor");
 }

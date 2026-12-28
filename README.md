@@ -1,8 +1,8 @@
-# AyurvedaAdvisor.com — Ayurvedic spa discovery & booking
+# AyurvedaAdvisor.com — Ayurvedic clinic discovery & booking
 
-A mobile-first web application, like TripAdvisor but specifically for Ayurvedic spas and health
+A mobile-first web application, like TripAdvisor but specifically for Ayurvedic clinics and health
 centers: search, reviews, Q&A, wishlists, public profiles, built-in reservations paid through
-Stripe Connect, and per-spa herb/product shops powered by Shopify.
+Stripe Connect, and per-clinic herb/product shops powered by Shopify.
 
 ## Documentation
 
@@ -11,7 +11,7 @@ Stripe Connect, and per-spa herb/product shops powered by Shopify.
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Full system & feature reference: every feature and how it works, database schema, payment engine, caching/performance strategy, security notes |
 | [docs/API.md](docs/API.md) | Complete HTTP endpoint reference for the Fastify API |
 | [docs/GUIDE_TRAVELERS.md](docs/GUIDE_TRAVELERS.md) | How to use the site as a guest: search, booking, payments, reviews |
-| [docs/GUIDE_VENDORS.md](docs/GUIDE_VENDORS.md) | Running a spa: registration & approval, listings, Stripe payouts, bookings |
+| [docs/GUIDE_VENDORS.md](docs/GUIDE_VENDORS.md) | Running a clinic: registration & approval, listings, Stripe payouts, bookings |
 | [docs/GUIDE_ADMINS.md](docs/GUIDE_ADMINS.md) | Operating the platform: vendor approvals, moderation, revenue |
 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Configuration reference, Docker Compose deployment, and step-by-step **Railway** deployment (the repo is Railway-ready) |
 | [SHOPIFY_SETUP.md](SHOPIFY_SETUP.md) | Setting up the Shopify store and per-spa collections |
@@ -90,8 +90,8 @@ Each spa chooses one of four payment modes (stored per spa, changeable in the ve
 | Mode          | Guest pays online at booking          | Money flow                                             |
 | ------------- | ------------------------------------- | ------------------------------------------------------ |
 | `full_prepay` | Full treatment price                  | Destination charge to vendor minus platform fee (`PLATFORM_FEE_BPS`) |
-| `deposit`     | A percentage (vendor picks, e.g. 20%) | Destination charge to vendor minus platform fee; balance collected at the spa |
-| `booking_fee` | Small fixed fee (e.g. $5)             | Kept by the platform; treatment paid at the spa        |
+| `deposit`     | A percentage (vendor picks, e.g. 20%) | Destination charge to vendor minus platform fee; balance collected at the clinic |
+| `booking_fee` | Small fixed fee (e.g. $5)             | Kept by the platform; treatment paid at the clinic        |
 | `pay_at_spa`  | Nothing                               | Free reservation                                        |
 
 Setup:
@@ -109,12 +109,12 @@ confirmed immediately in "dev mode" without charging.
 
 ## Shopify product shops
 
-Each spa can link a Shopify **collection**; its products render on the spa page and link to
+Each clinic can link a Shopify **collection**; its products render on the clinic page and link to
 Shopify checkout. Full store-side instructions: **`SHOPIFY_SETUP.md`**.
 
 ## Performance notes
 
-- Home and spa detail pages are prerendered (`generateStaticParams`) and revalidated in the
+- Home and clinic detail pages are prerendered (`generateStaticParams`) and revalidated in the
   background every 5 minutes (ISR — the App Router equivalent of `getStaticProps`).
 - Public API GETs are fetch-cached by Next with per-endpoint revalidate windows.
 - The API keeps all static lookup tables (cities, countries, amenities, treatment categories,
@@ -126,7 +126,7 @@ Shopify checkout. Full store-side instructions: **`SHOPIFY_SETUP.md`**.
 
 ## V1 simplifications worth knowing
 
-- Session availability assumes **one treatment room per spa** (no overlapping session bookings);
+- Session availability assumes **one treatment room per clinic** (no overlapping session bookings);
   add a `rooms`/capacity column to extend.
-- Availability times are stored and displayed in the spa's local wall-clock time (UTC in DB).
+- Availability times are stored and displayed in the clinic's local wall-clock time (UTC in DB).
 - Refunds/cancellation fees are manual (vendor cancels, refund via Stripe dashboard).

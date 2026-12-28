@@ -28,7 +28,7 @@ figures only accumulate from bookings paid online.
 
 ### Vendors tab — the approval queue
 
-Pending vendors sort to the top with owner name/email, spa counts, and Stripe status.
+Pending vendors sort to the top with owner name/email, clinic counts, and Stripe status.
 
 - **Approve** — the vendor can now publish listings; anything they prepared while pending goes
   live as soon as *they* toggle publish.
@@ -44,7 +44,7 @@ banner clear. Telling them yourself by email is good practice.
 
 ### Listings tab
 
-Every spa on the platform with its vendor and status. You can **unpublish** any listing
+Every clinic on the platform with its vendor and status. You can **unpublish** any listing
 instantly (bad content, complaints) and **publish** it back. Publishing is refused if the
 owning vendor isn't approved — approve the vendor first. Note that publish/unpublish decisions
 normally belong to vendors; use this for moderation.
@@ -58,7 +58,7 @@ reviews, not negative-but-genuine feedback.
 
 ### Bookings tab
 
-The 100 most recent bookings platform-wide: code, guest, spa, treatment, date, status, payment
+The 100 most recent bookings platform-wide: code, guest, clinic, treatment, date, status, payment
 mode, total / paid-online / platform-fee amounts. Use it to audit revenue and investigate
 disputes (e.g. confirm what a guest actually paid online).
 
@@ -68,7 +68,7 @@ disputes (e.g. confirm what a guest actually paid online).
 | --- | --- |
 | Full prepayment / Deposit | `PLATFORM_FEE_BPS` (default 750 = 7.5%) of the amount charged online, taken as a Stripe application fee on the destination charge to the vendor |
 | Booking fee | The entire flat fee (charged on the platform's own Stripe account) |
-| Pay at the spa | Nothing |
+| Pay at the clinic | Nothing |
 
 Change the commission by setting `PLATFORM_FEE_BPS` on the API and restarting; it applies to
 new bookings only (each booking snapshots its fee). Product (herb) sales revenue lives entirely
@@ -99,5 +99,5 @@ VALUES ((SELECT id FROM countries WHERE iso2 = 'IN'), 'Rishikesh', 30.0869, 78.2
   in the Vendors tab). Booking-fee / pay-at-spa modes still work for them.
 - **Can I edit a listing's content?** Not from the dashboard in V1 — unpublish it and ask the
   vendor to fix it, or edit the database directly.
-- **How do I feature a spa on the home page?** The home page shows top-rated spas
+- **How do I feature a clinic on the home page?** The home page shows top-rated clinics
   automatically; there's no manual featuring in V1.

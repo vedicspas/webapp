@@ -18,11 +18,11 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "AyurvedaAdvisor.com - Ayurvedic Spas & Health Centers",
+    default: "AyurvedaAdvisor.com - Ayurvedic Clinics & Health Centers",
     template: "%s | AyurvedaAdvisor.com",
   },
   description:
-    "Discover, review and book authentic Ayurvedic spas, panchakarma centers and wellness retreats around the world.",
+    "Discover, review and book authentic Ayurvedic clinics, panchakarma centers and wellness retreats around the world.",
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {

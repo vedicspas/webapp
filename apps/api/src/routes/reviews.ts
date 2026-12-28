@@ -209,7 +209,7 @@ export async function reviewRoutes(app: FastifyInstance): Promise<void> {
       .parse(request.query);
 
     const spa = await queryOne<{ id: number }>("SELECT id FROM spas WHERE slug = ?", [slug]);
-    if (!spa) return reply.code(404).send({ error: "Spa not found" });
+    if (!spa) return reply.code(404).send({ error: "Clinic not found" });
 
     const pageSize = 10;
     const [rows, count, summary] = await Promise.all([
@@ -252,7 +252,7 @@ export async function reviewRoutes(app: FastifyInstance): Promise<void> {
     }
 
     const spa = await queryOne<{ id: number }>("SELECT id FROM spas WHERE slug = ?", [slug]);
-    if (!spa) return reply.code(404).send({ error: "Spa not found" });
+    if (!spa) return reply.code(404).send({ error: "Clinic not found" });
 
     const existing = await queryOne<{ total: number }>(
       "SELECT COUNT(*) AS total FROM reviews WHERE spa_id = ? AND user_id = ?",
@@ -331,7 +331,7 @@ export async function reviewRoutes(app: FastifyInstance): Promise<void> {
     );
     if (!owner) return reply.code(404).send({ error: "Review not found" });
     if (owner.vendor_user_id !== request.user.id && request.user.role !== "admin") {
-      return reply.code(403).send({ error: "Only the spa owner can respond to this review" });
+      return reply.code(403).send({ error: "Only the clinic owner can respond to this review" });
     }
 
     await execute(

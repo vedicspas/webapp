@@ -85,7 +85,7 @@ export function QASection({ slug, initial }: { slug: string; initial: Question[]
           <input
             value={newQuestion}
             onChange={(e) => setNewQuestion(e.target.value)}
-            placeholder="Ask the community or the spa a question"
+            placeholder="Ask the community or the clinic a question"
             className="w-full rounded-full border border-veda-200 px-4 py-2 text-sm"
           />
           <button
@@ -138,7 +138,7 @@ export function QASection({ slug, initial }: { slug: string; initial: Question[]
                       </Link>
                       {a.isVendor ? (
                         <span className="ml-2 rounded-full bg-turmeric-200 px-2 py-0.5 text-[10px] uppercase tracking-wide text-turmeric-900">
-                          Spa owner
+                          Clinic owner
                         </span>
                       ) : null}
                     </p>

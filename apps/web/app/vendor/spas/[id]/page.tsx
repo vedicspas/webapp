@@ -795,7 +795,7 @@ export default function VendorSpaEditPage() {
       <div className="flex flex-col lg:flex-row lg:justify-center lg:gap-8">
         <VendorEditNav sections={editSections} />
         <div className="w-full min-w-0 max-w-3xl">
-      <h1 className="text-2xl font-bold text-veda-900">{isNew ? "New spa listing" : `Edit: ${form.name}`}</h1>
+      <h1 className="text-2xl font-bold text-veda-900">{isNew ? "New clinic listing" : `Edit: ${form.name}`}</h1>
       {clinicCode ? (
         <p className="mt-1 text-sm text-foreground/60">
           Clinic ID: <span className="font-medium text-veda-800">{clinicCode}</span>
@@ -1691,7 +1691,7 @@ export default function VendorSpaEditPage() {
       <section id="edit-shop" className="mt-5 scroll-mt-28 space-y-3 rounded-2xl border border-veda-100 bg-white p-5">
         <h2 className="font-semibold text-veda-900">Shop (Shopify)</h2>
         <label className={label}>
-          Shopify collection handle for this spa&rsquo;s products
+          Shopify collection handle for this clinic&rsquo;s products
           <input
             className={input}
             placeholder="e.g. ganga-veda"
@@ -1700,7 +1700,7 @@ export default function VendorSpaEditPage() {
           />
         </label>
         <p className="text-xs text-foreground/60">
-          Products from this collection appear on your public spa page. See SHOPIFY_SETUP.md.
+          Products from this collection appear on your public clinic page. See SHOPIFY_SETUP.md.
         </p>
       </section>
 

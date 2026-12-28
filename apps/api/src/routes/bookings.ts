@@ -95,7 +95,7 @@ export async function bookingRoutes(app: FastifyInstance): Promise<void> {
       "SELECT id FROM spas WHERE slug = ? AND is_published = 1",
       [slug]
     );
-    if (!spa) return reply.code(404).send({ error: "Spa not found" });
+    if (!spa) return reply.code(404).send({ error: "Clinic not found" });
 
     const treatment = await queryOne<{ duration_minutes: number; kind: string }>(
       "SELECT duration_minutes, kind FROM treatments WHERE id = ? AND spa_id = ? AND is_active = 1",
@@ -265,7 +265,7 @@ export async function bookingRoutes(app: FastifyInstance): Promise<void> {
        WHERE s.id = ? AND s.is_published = 1 AND v.status = 'approved'`,
       [treatment.spa_id]
     );
-    if (!spa) return reply.code(404).send({ error: "Spa not found" });
+    if (!spa) return reply.code(404).send({ error: "Clinic not found" });
 
     // Compute start/end and validate availability
     let startsAt: Date;
@@ -412,7 +412,7 @@ export async function bookingRoutes(app: FastifyInstance): Promise<void> {
           await execute("DELETE FROM bookings WHERE id = ?", [bookingId]);
           return reply
             .code(409)
-            .send({ error: "This spa cannot accept online payments yet. Try again later." });
+            .send({ error: "This clinic cannot accept online payments yet. Try again later." });
         }
         params.application_fee_amount = platformFeeMinor;
         params.transfer_data = { destination: spa.stripe_account_id };

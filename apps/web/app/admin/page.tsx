@@ -632,7 +632,7 @@ export default function AdminPage() {
           {[
             ["Users", stats.users],
             ["Pending vendors", stats.vendorsPending],
-            ["Published spas", `${stats.spasPublished}/${stats.spasTotal}`],
+            ["Published clinics", `${stats.spasPublished}/${stats.spasTotal}`],
             ["Bookings", stats.bookings],
             ["Gross bookings", money(stats.grossBookingMinor)],
             ["Platform fees", money(stats.platformFeesMinor)],
