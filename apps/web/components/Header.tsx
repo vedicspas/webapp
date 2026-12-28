@@ -19,6 +19,7 @@ export function Header() {
   const listingNav = useListingNavStore((s) => s.active);
   const user = session?.appUser;
   const sessionReady = status !== "loading";
+  const listClinicHref = user?.role === "admin" ? "/admin/spas/new" : "/list-spa";
 
   useEffect(() => {
     if (listingNav) setOpen(false);
@@ -42,7 +43,7 @@ export function Header() {
               {item.label}
             </Link>
           ))}
-          <Link href="/list-spa" className="hover:text-turmeric-200">
+          <Link href={listClinicHref} className="hover:text-turmeric-200">
             List a clinic
           </Link>
           {user?.role === "vendor" || user?.role === "admin" ? (
@@ -82,7 +83,7 @@ export function Header() {
               {item.label}
             </Link>
           ))}
-          <Link href="/list-spa" className="rounded px-2 py-2 hover:bg-white/10" onClick={() => setOpen(false)}>
+          <Link href={listClinicHref} className="rounded px-2 py-2 hover:bg-white/10" onClick={() => setOpen(false)}>
             List a clinic
           </Link>
           {user?.role === "vendor" || user?.role === "admin" ? (

@@ -1,6 +1,12 @@
+"use client";
+
 import Link from "next/link";
+import { useSession } from "next-auth/react";
 
 export function Footer() {
+  const { data: session } = useSession();
+  const listClinicHref = session?.appUser?.role === "admin" ? "/admin/spas/new" : "/list-spa";
+
   return (
     <footer className="mt-16 bg-veda-950 text-veda-200">
       <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 text-sm sm:grid-cols-2 lg:grid-cols-4">
@@ -23,7 +29,7 @@ export function Footer() {
           <p className="mb-2 font-semibold text-white">For clinic owners</p>
           <ul className="space-y-1">
             <li><Link href="/vendor" className="hover:text-white">Vendor dashboard</Link></li>
-            <li><Link href="/list-spa" className="hover:text-white">List your clinic</Link></li>
+            <li><Link href={listClinicHref} className="hover:text-white">List your clinic</Link></li>
           </ul>
         </div>
         <div>

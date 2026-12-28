@@ -19,7 +19,11 @@ export default function ListSpaPage() {
       return;
     }
     const role = session?.appUser?.role;
-    if (role === "vendor" || role === "admin") {
+    if (role === "admin") {
+      router.replace("/admin/spas/new");
+      return;
+    }
+    if (role === "vendor") {
       router.replace("/vendor/spas/new");
       return;
     }
