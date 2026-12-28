@@ -20,7 +20,7 @@ import {
 } from "../lib/featuredSpas.js";
 import { amenityIdsBySpa, replaceSpaAmenities, replaceSpaOpenHours, saveSpaNameLists } from "../lib/spaQueries.js";
 import { loadSpaStay, saveSpaStay } from "../lib/spaStay.js";
-import { appendUploadedSpaPhoto, multipartField } from "../lib/spaPhotos.js";
+import { appendUploadedSpaPhoto, multipartField, setSpaPhotoCover } from "../lib/spaPhotos.js";
 import { deleteLocalPhoto, publicPhotoUrl, saveCityPhotoFile } from "../lib/uploads.js";
 import { ensureCity } from "../lib/cities.js";
 import { decodeNameList } from "../lib/nameList.js";
@@ -1689,6 +1689,39 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
       const status = (err as { statusCode?: number }).statusCode ?? 400;
       return reply.code(status).send({ error: (err as Error).message });
     }
+  });
+
+  app.patch("/admin/photos/:photoId", async (request, reply) => {
+    const photoId = Number((request.params as { photoId: string }).photoId);
+    if (!Number.isInteger(photoId) || photoId <= 0) {
+      return reply.code(400).send({ error: "Invalid photo" });
+    }
+    const body = z
+      .object({
+        title: z.string().max(200).optional(),
+        cover: z.boolean().optional(),
+      })
+      .parse(request.body);
+    if (body.title === undefined && body.cover !== true) {
+      return reply.code(400).send({ error: "Nothing to update" });
+    }
+    const row = await queryOne<{ spa_id: number; vendor_id: number | null }>(
+      `SELECT p.spa_id, s.vendor_id
+       FROM spa_photos p JOIN spas s ON s.id = p.spa_id
+       WHERE p.id = ?`,
+      [photoId]
+    );
+    if (!row) return reply.code(404).send({ error: "Photo not found" });
+    if (!rejectIfClaimed({ vendor_id: row.vendor_id }, reply)) return;
+    if (body.title !== undefined) {
+      await execute("UPDATE spa_photos SET alt = ? WHERE id = ?", [body.title, photoId]);
+    }
+    if (body.cover) {
+      const ok = await setSpaPhotoCover(row.spa_id, photoId);
+      if (!ok) return reply.code(404).send({ error: "Photo not found" });
+    }
+    await recordSpaAdminEdit(row.spa_id, request.user!.id, "updated");
+    return { ok: true, title: body.title };
   });
 
   app.delete("/admin/photos/:photoId", async (request, reply) => {

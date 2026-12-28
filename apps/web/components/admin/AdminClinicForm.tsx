@@ -24,6 +24,18 @@ const label = "block text-sm font-medium";
 type PendingPhoto = { key: string; file: File; title: string; preview: string };
 type SavedPhoto = { id: number; url: string; title: string };
 
+function promoteSaved(list: SavedPhoto[], photoId: number): SavedPhoto[] {
+  const cover = list.find((p) => p.id === photoId);
+  if (!cover) return list;
+  return [cover, ...list.filter((p) => p.id !== photoId)];
+}
+
+function promotePending(list: PendingPhoto[], key: string): PendingPhoto[] {
+  const cover = list.find((p) => p.key === key);
+  if (!cover) return list;
+  return [cover, ...list.filter((p) => p.key !== key)];
+}
+
 type EditAction = "updated" | "photo_added" | "photo_removed";
 
 const EDIT_ACTION_LABEL: Record<EditAction, string> = {
@@ -139,6 +151,7 @@ export function AdminClinicForm({ mode, spaId }: { mode: "create" | "edit"; spaI
   const [hours, setHours] = useState(blankHours);
   const [savedPhotos, setSavedPhotos] = useState<SavedPhoto[]>([]);
   const [pendingPhotos, setPendingPhotos] = useState<PendingPhoto[]>([]);
+  const [pendingCoverKey, setPendingCoverKey] = useState<string | null>(null);
   const [fileInputKey, setFileInputKey] = useState(0);
   const [duplicateMatches, setDuplicateMatches] = useState<DuplicateClinicMatch[] | null>(null);
 
@@ -241,6 +254,7 @@ export function AdminClinicForm({ mode, spaId }: { mode: "create" | "edit"; spaI
       if (item) URL.revokeObjectURL(item.preview);
       return list.filter((p) => p.key !== key);
     });
+    setPendingCoverKey((current) => (current === key ? null : current));
   }
 
   async function removeSavedPhoto(photoId: number) {
@@ -251,6 +265,34 @@ export function AdminClinicForm({ mode, spaId }: { mode: "create" | "edit"; spaI
     } catch (err) {
       toast(err instanceof Error ? err.message : "Could not remove photo", "error");
     }
+  }
+
+  async function saveSavedPhotoTitle(photoId: number, title: string) {
+    try {
+      await call(`/admin/photos/${photoId}`, { method: "PATCH", body: { title } });
+      setSavedPhotos((list) => list.map((p) => (p.id === photoId ? { ...p, title } : p)));
+      toast("Photo description saved.");
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Could not update description", "error");
+    }
+  }
+
+  async function setSavedCover(photoId: number) {
+    if (savedPhotos[0]?.id === photoId && !pendingCoverKey) return;
+    try {
+      await call(`/admin/photos/${photoId}`, { method: "PATCH", body: { cover: true } });
+      setSavedPhotos((list) => promoteSaved(list, photoId));
+      setPendingCoverKey(null);
+      toast("Cover photo updated.");
+      await refreshPublicSpaPage(slug);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Could not set cover photo", "error");
+    }
+  }
+
+  function setPendingCover(key: string) {
+    setPendingCoverKey(key);
+    setPendingPhotos((list) => promotePending(list, key));
   }
 
   function clinicBody(confirmDuplicate: boolean) {
@@ -289,14 +331,28 @@ export function AdminClinicForm({ mode, spaId }: { mode: "create" | "edit"; spaI
   }
 
   async function uploadPending(id: number) {
+    const coverKey = pendingCoverKey;
+    const hadSaved = savedPhotos.length > 0;
+    let coverId: number | null = null;
+    const uploaded: SavedPhoto[] = [];
     for (const photo of pendingPhotos) {
       const data = new FormData();
       data.append("file", photo.file);
       data.append("title", photo.title.trim());
-      await call(`/admin/spas/${id}/photos`, { method: "POST", body: data });
+      const created = await call<SavedPhoto>(`/admin/spas/${id}/photos`, { method: "POST", body: data });
+      uploaded.push({ id: created.id, url: created.url, title: created.title || photo.title.trim() });
+      if (photo.key === coverKey) coverId = created.id;
     }
     pendingPhotos.forEach((p) => URL.revokeObjectURL(p.preview));
     setPendingPhotos([]);
+    setPendingCoverKey(null);
+    if (coverId && hadSaved) {
+      await call(`/admin/photos/${coverId}`, { method: "PATCH", body: { cover: true } });
+    }
+    setSavedPhotos((list) => {
+      const combined = [...list, ...uploaded];
+      return coverId ? promoteSaved(combined, coverId) : combined;
+    });
   }
 
   async function saveClinic(confirmDuplicate = false) {
@@ -585,50 +641,103 @@ export function AdminClinicForm({ mode, spaId }: { mode: "create" | "edit"; spaI
         <section className="space-y-3 rounded-2xl border border-veda-100 bg-white p-5">
           <h2 className="font-semibold text-veda-900">Photos</h2>
           <p className="text-sm text-foreground/60">
-            Optional. JPEG, PNG, WebP, or GIF (up to 8&nbsp;MB each). The first photo is the search-card cover.
+            Optional. JPEG, PNG, WebP, or GIF (up to 8&nbsp;MB each). Set any photo as the cover — it
+            appears on search cards and when the listing is shared.
           </p>
           {savedPhotos.length > 0 || pendingPhotos.length > 0 ? (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {savedPhotos.map((p) => (
-                <div key={p.id} className="overflow-hidden rounded-xl border border-veda-200 bg-white">
-                  <div className="relative aspect-[4/3]">
-                    <RemotePhoto src={p.url} alt={p.title} className="h-full w-full object-cover" />
+              {savedPhotos.map((p, i) => {
+                const isCover = !pendingCoverKey && i === 0;
+                return (
+                  <div key={p.id} className="overflow-hidden rounded-xl border border-veda-200 bg-white">
+                    <div className="relative aspect-[4/3]">
+                      <RemotePhoto src={p.url} alt={p.title} className="h-full w-full object-cover" />
+                      {isCover ? (
+                        <span className="absolute left-2 top-2 rounded-full bg-black/60 px-2 py-0.5 text-[10px] text-white">
+                          Cover
+                        </span>
+                      ) : null}
+                    </div>
+                    <div className="space-y-1.5 p-2">
+                      <input
+                        className={input}
+                        value={p.title}
+                        maxLength={200}
+                        placeholder="Photo description"
+                        onChange={(e) =>
+                          setSavedPhotos((list) =>
+                            list.map((x) => (x.id === p.id ? { ...x, title: e.target.value } : x))
+                          )
+                        }
+                        onFocus={(e) => {
+                          e.currentTarget.dataset.saved = e.currentTarget.value;
+                        }}
+                        onBlur={(e) => {
+                          const title = e.target.value.trim();
+                          if (title === (e.currentTarget.dataset.saved ?? "").trim()) return;
+                          void saveSavedPhotoTitle(p.id, title);
+                        }}
+                      />
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        {!isCover ? (
+                          <button
+                            type="button"
+                            onClick={() => void setSavedCover(p.id)}
+                            className="text-xs text-veda-700 hover:underline"
+                          >
+                            Use as cover
+                          </button>
+                        ) : null}
+                        <button
+                          type="button"
+                          onClick={() => void removeSavedPhoto(p.id)}
+                          className="text-xs text-red-700 hover:underline"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </div>
                   </div>
-                  <div className="space-y-1.5 p-2">
-                    <p className="truncate text-xs text-foreground/70">{p.title || "Photo"}</p>
-                    <button
-                      type="button"
-                      onClick={() => void removeSavedPhoto(p.id)}
-                      className="text-xs text-red-700 hover:underline"
-                    >
-                      Remove
-                    </button>
+                );
+              })}
+              {pendingPhotos.map((p, i) => {
+                const isCover = pendingCoverKey === p.key || (!pendingCoverKey && savedPhotos.length === 0 && i === 0);
+                return (
+                  <div key={p.key} className="overflow-hidden rounded-xl border border-dashed border-veda-300 bg-veda-50">
+                    <div className="relative aspect-[4/3]">
+                      <RemotePhoto src={p.preview} alt={p.title} className="h-full w-full object-cover" />
+                      {isCover ? (
+                        <span className="absolute left-2 top-2 rounded-full bg-black/60 px-2 py-0.5 text-[10px] text-white">
+                          Cover
+                        </span>
+                      ) : null}
+                    </div>
+                    <div className="space-y-1.5 p-2">
+                      <input
+                        className={input}
+                        value={p.title}
+                        maxLength={200}
+                        placeholder="Photo description"
+                        onChange={(e) =>
+                          setPendingPhotos((list) =>
+                            list.map((x) => (x.key === p.key ? { ...x, title: e.target.value } : x))
+                          )
+                        }
+                      />
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        {!isCover ? (
+                          <button type="button" onClick={() => setPendingCover(p.key)} className="text-xs text-veda-700 hover:underline">
+                            Use as cover
+                          </button>
+                        ) : null}
+                        <button type="button" onClick={() => dropPending(p.key)} className="text-xs text-red-700 hover:underline">
+                          Remove
+                        </button>
+                      </div>
+                    </div>
                   </div>
-                </div>
-              ))}
-              {pendingPhotos.map((p) => (
-                <div key={p.key} className="overflow-hidden rounded-xl border border-dashed border-veda-300 bg-veda-50">
-                  <div className="relative aspect-[4/3]">
-                    <RemotePhoto src={p.preview} alt={p.title} className="h-full w-full object-cover" />
-                  </div>
-                  <div className="space-y-1.5 p-2">
-                    <input
-                      className={input}
-                      value={p.title}
-                      maxLength={200}
-                      placeholder="Image title"
-                      onChange={(e) =>
-                        setPendingPhotos((list) =>
-                          list.map((x) => (x.key === p.key ? { ...x, title: e.target.value } : x))
-                        )
-                      }
-                    />
-                    <button type="button" onClick={() => dropPending(p.key)} className="text-xs text-red-700 hover:underline">
-                      Remove
-                    </button>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           ) : (
             <p className="rounded-lg bg-veda-50 px-3 py-2 text-sm text-foreground/60">No photos yet.</p>

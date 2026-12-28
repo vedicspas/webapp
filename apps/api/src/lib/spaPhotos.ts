@@ -1,4 +1,4 @@
-import { execute, queryOne } from "../db/pool.js";
+import { execute, query, queryOne } from "../db/pool.js";
 import { saveSpaPhotoFile } from "./uploads.js";
 
 export async function appendUploadedSpaPhoto(
@@ -19,6 +19,24 @@ export async function appendUploadedSpaPhoto(
     [spaId, saved.relativeUrl, caption, nextOrder]
   );
   return { id: result.insertId, url: saved.absoluteUrl, title: caption, alt: caption };
+}
+
+/** Lowest sort_order is the cover (search cards, listing gallery, OG image). */
+export async function setSpaPhotoCover(spaId: number, photoId: number): Promise<boolean> {
+  const owned = await queryOne<{ id: number }>(
+    "SELECT id FROM spa_photos WHERE id = ? AND spa_id = ?",
+    [photoId, spaId]
+  );
+  if (!owned) return false;
+  const photos = await query<{ id: number }>(
+    "SELECT id FROM spa_photos WHERE spa_id = ? ORDER BY sort_order, id",
+    [spaId]
+  );
+  const ordered = [photoId, ...photos.map((p) => p.id).filter((id) => id !== photoId)];
+  for (let i = 0; i < ordered.length; i++) {
+    await execute("UPDATE spa_photos SET sort_order = ? WHERE id = ? AND spa_id = ?", [i, ordered[i], spaId]);
+  }
+  return true;
 }
 
 export function multipartField(file: { fields?: Record<string, unknown> }, names: string[]): string {

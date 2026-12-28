@@ -113,6 +113,18 @@ interface PendingPhoto {
   preview: string;
 }
 
+function promoteVendorPhoto(list: VendorPhoto[], photoId: number): VendorPhoto[] {
+  const cover = list.find((p) => p.id === photoId);
+  if (!cover) return list;
+  return [cover, ...list.filter((p) => p.id !== photoId)].map((p, i) => ({ ...p, sortOrder: i }));
+}
+
+function promotePendingPhoto(list: PendingPhoto[], key: string): PendingPhoto[] {
+  const cover = list.find((p) => p.key === key);
+  if (!cover) return list;
+  return [cover, ...list.filter((p) => p.key !== key)];
+}
+
 interface SpaForm {
   name: string;
   shortDescription: string;
@@ -208,6 +220,7 @@ export default function VendorSpaEditPage() {
   const scrollToNewTreatment = useRef(false);
   const [photos, setPhotos] = useState<VendorPhoto[]>([]);
   const [pendingPhotos, setPendingPhotos] = useState<PendingPhoto[]>([]);
+  const [pendingCoverKey, setPendingCoverKey] = useState<string | null>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
   const [fileInputKey, setFileInputKey] = useState(0);
   const [hours, setHours] = useState(
@@ -504,13 +517,17 @@ export default function VendorSpaEditPage() {
       if (item) URL.revokeObjectURL(item.preview);
       return list.filter((p) => p.key !== key);
     });
+    setPendingCoverKey((current) => (current === key ? null : current));
   }
 
   async function uploadPending(opts?: { quiet?: boolean }) {
     if (pendingPhotos.length === 0) return;
     setPhotoBusy(true);
     try {
+      const coverKey = pendingCoverKey;
+      const hadSaved = photos.length > 0;
       const uploaded: VendorPhoto[] = [];
+      let coverId: number | null = null;
       for (const item of pendingPhotos) {
         const data = new FormData();
         data.append("file", item.file);
@@ -527,17 +544,22 @@ export default function VendorSpaEditPage() {
           alt: title,
           sortOrder: photos.length + uploaded.length,
         });
+        if (item.key === coverKey) coverId = created.id;
       }
       pendingPhotos.forEach((p) => URL.revokeObjectURL(p.preview));
       setPendingPhotos([]);
-      setPhotos((list) => [...list, ...uploaded]);
-      if (!opts?.quiet) {
-        toast(
-          uploaded.length === 1
-            ? "Photo uploaded. The first photo is used on search cards."
-            : `${uploaded.length} photos uploaded. The first photo is used on search cards.`
-        );
+      setPendingCoverKey(null);
+      if (coverId && hadSaved) {
+        await call(`/vendor/photos/${coverId}`, { method: "PATCH", body: { cover: true } });
       }
+      setPhotos((list) => {
+        const combined = [...list, ...uploaded];
+        return coverId ? promoteVendorPhoto(combined, coverId) : combined;
+      });
+      if (!opts?.quiet) {
+        toast(uploaded.length === 1 ? "Photo uploaded." : `${uploaded.length} photos uploaded.`);
+      }
+      await refreshPublicSpaPage(listingSlug);
     } catch (err) {
       if (opts?.quiet) throw err;
       toast(err instanceof Error ? err.message : "Could not upload photos", "error");
@@ -563,9 +585,28 @@ export default function VendorSpaEditPage() {
       await call(`/vendor/photos/${photoId}`, { method: "DELETE" });
       setPhotos((list) => list.filter((p) => p.id !== photoId));
       toast("Photo removed.");
+      await refreshPublicSpaPage(listingSlug);
     } catch (err) {
       toast(err instanceof Error ? err.message : "Could not remove photo", "error");
     }
+  }
+
+  async function setCoverPhoto(photoId: number) {
+    if (photos[0]?.id === photoId && !pendingCoverKey) return;
+    try {
+      await call(`/vendor/photos/${photoId}`, { method: "PATCH", body: { cover: true } });
+      setPhotos((list) => promoteVendorPhoto(list, photoId));
+      setPendingCoverKey(null);
+      toast("Cover photo updated.");
+      await refreshPublicSpaPage(listingSlug);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Could not set cover photo", "error");
+    }
+  }
+
+  function setPendingCover(key: string) {
+    setPendingCoverKey(key);
+    setPendingPhotos((list) => promotePendingPhoto(list, key));
   }
 
   function addTreatment() {
@@ -1013,79 +1054,120 @@ export default function VendorSpaEditPage() {
           <h2 className="font-semibold text-veda-900">Photos</h2>
           <p className="text-sm text-foreground/60">
             Select one or more JPEG, PNG, WebP, or GIF files (up to 8&nbsp;MB each). Give each
-            image a short title — it appears on your public listing. Files are stored on this
-            server, not as database blobs. The first photo is the search-card cover.
+            image a short description — it appears on your public listing. Set any photo as the
+            cover; it is used on search cards and when the listing is shared.
           </p>
           {photos.length > 0 ? (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {photos.map((p, i) => (
-                <div key={p.id} className="overflow-hidden rounded-xl border border-veda-100">
-                  <div className="relative aspect-[4/3] bg-veda-50">
-                    <RemotePhoto src={p.url} alt={p.title || p.alt || form.name} className="h-full w-full object-cover" />
-                    {i === 0 ? (
-                      <span className="absolute left-2 top-2 rounded-full bg-black/60 px-2 py-0.5 text-[10px] text-white">
-                        Cover
-                      </span>
-                    ) : null}
-                  </div>
-                  <div className="space-y-1.5 p-2">
-                    <input
-                      className={input}
-                      value={p.title}
-                      maxLength={200}
-                      placeholder="Image title"
-                      onChange={(e) =>
-                        setPhotos((list) =>
-                          list.map((x) =>
-                            x.id === p.id ? { ...x, title: e.target.value, alt: e.target.value } : x
+              {photos.map((p, i) => {
+                const isCover = !pendingCoverKey && i === 0;
+                return (
+                  <div key={p.id} className="overflow-hidden rounded-xl border border-veda-100">
+                    <div className="relative aspect-[4/3] bg-veda-50">
+                      <RemotePhoto src={p.url} alt={p.title || p.alt || form.name} className="h-full w-full object-cover" />
+                      {isCover ? (
+                        <span className="absolute left-2 top-2 rounded-full bg-black/60 px-2 py-0.5 text-[10px] text-white">
+                          Cover
+                        </span>
+                      ) : null}
+                    </div>
+                    <div className="space-y-1.5 p-2">
+                      <input
+                        className={input}
+                        value={p.title}
+                        maxLength={200}
+                        placeholder="Photo description"
+                        onChange={(e) =>
+                          setPhotos((list) =>
+                            list.map((x) =>
+                              x.id === p.id ? { ...x, title: e.target.value, alt: e.target.value } : x
+                            )
                           )
-                        )
-                      }
-                      onBlur={(e) => void savePhotoTitle(p.id, e.target.value.trim())}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => void removePhoto(p.id)}
-                      className="text-xs text-red-700 hover:underline"
-                    >
-                      Remove
-                    </button>
+                        }
+                        onFocus={(e) => {
+                          e.currentTarget.dataset.saved = e.currentTarget.value;
+                        }}
+                        onBlur={(e) => {
+                          const title = e.target.value.trim();
+                          if (title === (e.currentTarget.dataset.saved ?? "").trim()) return;
+                          void savePhotoTitle(p.id, title);
+                        }}
+                      />
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        {!isCover ? (
+                          <button
+                            type="button"
+                            onClick={() => void setCoverPhoto(p.id)}
+                            className="text-xs text-veda-700 hover:underline"
+                          >
+                            Use as cover
+                          </button>
+                        ) : null}
+                        <button
+                          type="button"
+                          onClick={() => void removePhoto(p.id)}
+                          className="text-xs text-red-700 hover:underline"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           ) : (
             <p className="rounded-lg bg-veda-50 px-3 py-2 text-sm text-foreground/60">No photos yet.</p>
           )}
           {pendingPhotos.length > 0 ? (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {pendingPhotos.map((p) => (
-                <div key={p.key} className="overflow-hidden rounded-xl border border-dashed border-veda-300 bg-veda-50">
-                  <div className="relative aspect-[4/3]">
-                    <RemotePhoto src={p.preview} alt={p.title} className="h-full w-full object-cover" />
+              {pendingPhotos.map((p, i) => {
+                const isCover =
+                  pendingCoverKey === p.key || (!pendingCoverKey && photos.length === 0 && i === 0);
+                return (
+                  <div key={p.key} className="overflow-hidden rounded-xl border border-dashed border-veda-300 bg-veda-50">
+                    <div className="relative aspect-[4/3]">
+                      <RemotePhoto src={p.preview} alt={p.title} className="h-full w-full object-cover" />
+                      {isCover ? (
+                        <span className="absolute left-2 top-2 rounded-full bg-black/60 px-2 py-0.5 text-[10px] text-white">
+                          Cover
+                        </span>
+                      ) : null}
+                    </div>
+                    <div className="space-y-1.5 p-2">
+                      <input
+                        className={input}
+                        value={p.title}
+                        maxLength={200}
+                        placeholder="Photo description"
+                        onChange={(e) =>
+                          setPendingPhotos((list) =>
+                            list.map((x) => (x.key === p.key ? { ...x, title: e.target.value } : x))
+                          )
+                        }
+                      />
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        {!isCover ? (
+                          <button
+                            type="button"
+                            onClick={() => setPendingCover(p.key)}
+                            className="text-xs text-veda-700 hover:underline"
+                          >
+                            Use as cover
+                          </button>
+                        ) : null}
+                        <button
+                          type="button"
+                          onClick={() => dropPending(p.key)}
+                          className="text-xs text-red-700 hover:underline"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </div>
                   </div>
-                  <div className="space-y-1.5 p-2">
-                    <input
-                      className={input}
-                      value={p.title}
-                      maxLength={200}
-                      placeholder="Image title"
-                      onChange={(e) =>
-                        setPendingPhotos((list) =>
-                          list.map((x) => (x.key === p.key ? { ...x, title: e.target.value } : x))
-                        )
-                      }
-                    />
-                    <button
-                      type="button"
-                      onClick={() => dropPending(p.key)}
-                      className="text-xs text-red-700 hover:underline"
-                    >
-                      Remove
-                    </button>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           ) : null}
           <div className="flex flex-wrap items-center gap-2">

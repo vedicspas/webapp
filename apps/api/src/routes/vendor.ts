@@ -13,7 +13,7 @@ import { toReview, photosByReview } from "./reviews.js";
 import { issueSessionForUserId } from "./auth.js";
 import { ensureVendorAccount } from "../lib/vendorAccount.js";
 import { amenityIdsBySpa, replaceSpaAmenities, replaceSpaOpenHours, saveSpaNameLists } from "../lib/spaQueries.js";
-import { appendUploadedSpaPhoto, multipartField } from "../lib/spaPhotos.js";
+import { appendUploadedSpaPhoto, multipartField, setSpaPhotoCover } from "../lib/spaPhotos.js";
 import { decodeNameList } from "../lib/nameList.js";
 import { loadSpaStay, saveSpaStay } from "../lib/spaStay.js";
 import { allocateClinicCode, parseBookingRefInput } from "../lib/bookingRefs.js";
@@ -584,13 +584,32 @@ export async function vendorRoutes(app: FastifyInstance): Promise<void> {
     const vendor = await requireVendor(request, reply);
     if (!vendor) return;
     const photoId = Number((request.params as { photoId: string }).photoId);
-    const body = z.object({ title: z.string().max(200) }).parse(request.body);
-    const result = await execute(
-      `UPDATE spa_photos p JOIN spas s ON s.id = p.spa_id
-       SET p.alt = ? WHERE p.id = ? AND s.vendor_id = ?`,
-      [body.title, photoId, vendor.id]
+    const body = z
+      .object({
+        title: z.string().max(200).optional(),
+        cover: z.boolean().optional(),
+      })
+      .parse(request.body);
+    if (body.title === undefined && body.cover !== true) {
+      return reply.code(400).send({ error: "Nothing to update" });
+    }
+    const row = await queryOne<{ spa_id: number }>(
+      `SELECT p.spa_id FROM spa_photos p JOIN spas s ON s.id = p.spa_id
+       WHERE p.id = ? AND s.vendor_id = ?`,
+      [photoId, vendor.id]
     );
-    if (result.affectedRows === 0) return reply.code(404).send({ error: "Photo not found" });
+    if (!row) return reply.code(404).send({ error: "Photo not found" });
+    if (body.title !== undefined) {
+      await execute("UPDATE spa_photos SET alt = ? WHERE id = ? AND spa_id = ?", [
+        body.title,
+        photoId,
+        row.spa_id,
+      ]);
+    }
+    if (body.cover) {
+      const ok = await setSpaPhotoCover(row.spa_id, photoId);
+      if (!ok) return reply.code(404).send({ error: "Photo not found" });
+    }
     return { ok: true, title: body.title };
   });
 

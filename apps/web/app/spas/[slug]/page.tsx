@@ -46,12 +46,45 @@ async function loadSpa(slug: string) {
   }
 }
 
+function clinicShareImage(spa: Awaited<ReturnType<typeof loadSpa>>): { url: string; alt: string } | null {
+  const url = spa.coverPhotoUrl || spa.photos[0]?.url || null;
+  if (!url) return null;
+  const alt = spa.photos[0]?.title || spa.photos[0]?.alt || spa.name;
+  return { url, alt };
+}
+
 export async function generateMetadata({
   params,
 }: PageProps<"/spas/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const spa = await loadSpa(slug);
-  return { title: spa.name, description: spa.shortDescription };
+  const image = clinicShareImage(spa);
+  const title = spa.name;
+  const description = spa.shortDescription;
+  return {
+    title,
+    description,
+    alternates: { canonical: `/spas/${slug}` },
+    openGraph: {
+      title,
+      description,
+      type: "website",
+      url: `/spas/${slug}`,
+      siteName: "AyurvedaAdvisor.com",
+      images: image ? [{ url: image.url, alt: image.alt }] : undefined,
+    },
+    twitter: {
+      card: image ? "summary_large_image" : "summary",
+      title,
+      description,
+      images: image ? [image.url] : undefined,
+    },
+    other: image
+      ? {
+          image: image.url,
+        }
+      : undefined,
+  };
 }
 
 export default async function SpaPage({ params }: PageProps<"/spas/[slug]">) {
