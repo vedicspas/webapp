@@ -34,6 +34,7 @@ class StaticCache {
   languages: NamedLookup[] = [];
   dietaryOptions: NamedLookup[] = [];
   accommodationTypes: NamedLookup[] = [];
+  photoCategories: NamedLookup[] = [];
   medicalConditionCategories: MedicalConditionCategory[] = [];
   medicalConditions: MedicalCondition[] = [];
   siteSettings: SiteSettings = { contactEmail: null, contactPhone: null };
@@ -62,6 +63,7 @@ class StaticCache {
       languages,
       dietaryOptions,
       accommodationTypes,
+      photoCategories,
       medicalConditionCategories,
       medicalConditions,
     ] = await Promise.all([
@@ -112,6 +114,11 @@ class StaticCache {
          ORDER BY name`
       ).catch(() => []),
       query<NamedLookup>("SELECT id, name FROM accommodation_types ORDER BY name").catch(() => []),
+      query<NamedLookup>(
+        `SELECT id, name FROM photo_categories
+         WHERE is_deleted = 0
+         ORDER BY sort_order, name`
+      ).catch(() => []),
       query<MedicalConditionCategory>(
         `SELECT id, name, sort_order AS sortOrder
          FROM medical_condition_categories
@@ -160,6 +167,7 @@ class StaticCache {
     this.languages = languages;
     this.dietaryOptions = dietaryOptions;
     this.accommodationTypes = accommodationTypes;
+    this.photoCategories = photoCategories;
     this.medicalConditionCategories = medicalConditionCategories;
     this.medicalConditions = medicalConditions;
     await this.reloadSiteSettings();
@@ -262,6 +270,7 @@ class StaticCache {
       languages: this.languages,
       dietaryOptions: this.dietaryOptions,
       accommodationTypes: this.accommodationTypes,
+      photoCategories: this.photoCategories,
       medicalConditionCategories: this.medicalConditionCategories,
       medicalConditions: this.medicalConditions,
       turnstileSiteKey: turnstileSiteKey(),

@@ -20,7 +20,16 @@ import {
 } from "../lib/featuredSpas.js";
 import { amenityIdsBySpa, replaceSpaAmenities, replaceSpaOpenHours, saveSpaNameLists } from "../lib/spaQueries.js";
 import { loadSpaStay, saveSpaStay } from "../lib/spaStay.js";
-import { appendUploadedSpaPhoto, multipartField, setSpaPhotoCover } from "../lib/spaPhotos.js";
+import {
+  appendUploadedSpaPhoto,
+  categoryIdFromMultipart,
+  multipartField,
+  resolveActiveCategoryId,
+  SPA_PHOTO_SELECT,
+  setSpaPhotoCover,
+  toPublicSpaPhoto,
+} from "../lib/spaPhotos.js";
+import { dismissPhotoFlag, hideReviewPhoto } from "../lib/listingPhotos.js";
 import { deleteLocalPhoto, publicPhotoUrl, saveCityPhotoFile } from "../lib/uploads.js";
 import { ensureCity } from "../lib/cities.js";
 import { decodeNameList } from "../lib/nameList.js";
@@ -128,7 +137,8 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
         (SELECT COUNT(*) FROM spa_claims WHERE status = 'pending') AS claimsPending,
         (SELECT COUNT(*) FROM spa_inquiries) AS inquiries,
         (SELECT COUNT(*) FROM dietary_options
-          WHERE is_deleted = 0 AND is_suspended = 0 AND is_active = 0) AS dietaryPending
+          WHERE is_deleted = 0 AND is_suspended = 0 AND is_active = 0) AS dietaryPending,
+        (SELECT COUNT(*) FROM review_photo_flags WHERE status = 'open') AS photoFlagsOpen
     `);
     return row;
   });
@@ -801,6 +811,147 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
     }
     await execute("DELETE FROM accommodation_types WHERE id = ?", [id]);
     await staticCache.reload();
+    return { ok: true };
+  });
+
+  app.get("/admin/photo-categories", async () => {
+    const rows = await query<{ id: number; name: string; usageCount: number }>(
+      `SELECT c.id, c.name, COUNT(p.id) AS usageCount
+       FROM photo_categories c
+       LEFT JOIN spa_photos p ON p.category_id = c.id
+       WHERE c.is_deleted = 0
+       GROUP BY c.id, c.name, c.sort_order
+       ORDER BY c.sort_order, c.name`
+    );
+    return rows.map((r) => ({ id: r.id, name: r.name, usageCount: Number(r.usageCount) }));
+  });
+
+  app.post("/admin/photo-categories", async (request, reply) => {
+    const body = z.object({ name: z.string().min(2).max(80) }).parse(request.body);
+    const name = body.name.trim().replace(/\s+/g, " ");
+    if (name.length < 2) return reply.code(400).send({ error: "Enter a category name." });
+    const existing = await queryOne<{ id: number; isDeleted: number }>(
+      "SELECT id, is_deleted AS isDeleted FROM photo_categories WHERE name = ?",
+      [name]
+    );
+    if (existing) {
+      if (!existing.isDeleted) {
+        return reply.code(409).send({ error: "That photo category already exists." });
+      }
+      await execute("UPDATE photo_categories SET is_deleted = 0 WHERE id = ?", [existing.id]);
+      await staticCache.reload();
+      return reply.code(201).send({ id: existing.id, name, usageCount: 0 });
+    }
+    const max = await queryOne<{ m: number }>(
+      "SELECT COALESCE(MAX(sort_order), 0) AS m FROM photo_categories"
+    );
+    const result = await execute("INSERT INTO photo_categories (name, sort_order) VALUES (?, ?)", [
+      name,
+      Number(max?.m ?? 0) + 1,
+    ]);
+    await staticCache.reload();
+    return reply.code(201).send({ id: result.insertId, name, usageCount: 0 });
+  });
+
+  app.patch("/admin/photo-categories/:id", async (request, reply) => {
+    const id = Number((request.params as { id: string }).id);
+    const body = z.object({ name: z.string().min(2).max(80) }).parse(request.body);
+    const name = body.name.trim().replace(/\s+/g, " ");
+    if (name.length < 2) return reply.code(400).send({ error: "Enter a category name." });
+    const existing = await queryOne<{ id: number }>(
+      "SELECT id FROM photo_categories WHERE id = ? AND is_deleted = 0",
+      [id]
+    );
+    if (!existing) return reply.code(404).send({ error: "Category not found" });
+    try {
+      await execute("UPDATE photo_categories SET name = ? WHERE id = ?", [name, id]);
+      await staticCache.reload();
+      return { id, name };
+    } catch (err) {
+      if ((err as { code?: string }).code === "ER_DUP_ENTRY") {
+        return reply.code(409).send({ error: "That photo category already exists." });
+      }
+      throw err;
+    }
+  });
+
+  app.delete("/admin/photo-categories/:id", async (request, reply) => {
+    const id = Number((request.params as { id: string }).id);
+    const existing = await queryOne<{ id: number }>(
+      "SELECT id FROM photo_categories WHERE id = ? AND is_deleted = 0",
+      [id]
+    );
+    if (!existing) return reply.code(404).send({ error: "Category not found" });
+    await execute("UPDATE photo_categories SET is_deleted = 1 WHERE id = ?", [id]);
+    await staticCache.reload();
+    return { ok: true };
+  });
+
+  app.get("/admin/photo-flags", async (request) => {
+    const q = z
+      .object({
+        page: z.string().optional(),
+        pageSize: z.string().optional(),
+      })
+      .parse(request.query);
+    const { page, pageSize, offset } = pagination(q);
+    const [rows, countRow] = await Promise.all([
+      query<{
+        id: number;
+        photoId: number;
+        spaId: number;
+        spaName: string;
+        slug: string;
+        url: string;
+        caption: string;
+        reviewId: number;
+        flaggedByName: string;
+        createdAt: Date | string;
+      }>(
+        `SELECT f.id, f.photo_id AS photoId, f.spa_id AS spaId, s.name AS spaName, s.slug,
+           rp.url, rp.alt AS caption, rv.id AS reviewId, u.name AS flaggedByName,
+           f.created_at AS createdAt
+         FROM review_photo_flags f
+         JOIN review_photos rp ON rp.id = f.photo_id
+         JOIN reviews rv ON rv.id = rp.review_id
+         JOIN spas s ON s.id = f.spa_id
+         JOIN users u ON u.id = f.flagged_by
+         WHERE f.status = 'open'
+         ORDER BY f.created_at DESC
+         LIMIT ? OFFSET ?`,
+        [pageSize, offset]
+      ),
+      queryOne<{ n: number }>(
+        "SELECT COUNT(*) AS n FROM review_photo_flags WHERE status = 'open'"
+      ),
+    ]);
+    return {
+      items: rows.map((r) => ({
+        ...r,
+        url: publicPhotoUrl(r.url) ?? r.url,
+        createdAt: r.createdAt instanceof Date ? r.createdAt.toISOString() : String(r.createdAt),
+      })),
+      page,
+      pageSize,
+      total: Number(countRow?.n ?? 0),
+    };
+  });
+
+  app.post("/admin/photo-flags/:id/dismiss", async (request, reply) => {
+    const id = Number((request.params as { id: string }).id);
+    if (!Number.isInteger(id) || id <= 0) return reply.code(400).send({ error: "Invalid flag" });
+    const ok = await dismissPhotoFlag(id, request.user!.id);
+    if (!ok) return reply.code(404).send({ error: "Flag not found" });
+    return { ok: true };
+  });
+
+  app.post("/admin/review-photos/:photoId/hide", async (request, reply) => {
+    const photoId = Number((request.params as { photoId: string }).photoId);
+    if (!Number.isInteger(photoId) || photoId <= 0) {
+      return reply.code(400).send({ error: "Invalid photo" });
+    }
+    const ok = await hideReviewPhoto(photoId, request.user!.id);
+    if (!ok) return reply.code(404).send({ error: "Photo not found" });
     return { ok: true };
   });
 
@@ -1550,10 +1701,14 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
          FROM spa_open_hours WHERE spa_id = ? ORDER BY weekday`,
         [spaId]
       ),
-      query<{ id: number; url: string; alt: string }>(
-        "SELECT id, url, alt FROM spa_photos WHERE spa_id = ? ORDER BY sort_order",
-        [spaId]
-      ),
+      query<{
+        id: number;
+        url: string;
+        alt: string;
+        sortOrder: number;
+        categoryId: number | null;
+        categoryName: string | null;
+      }>(`${SPA_PHOTO_SELECT} WHERE p.spa_id = ? ORDER BY p.sort_order, p.id`, [spaId]),
       loadSpaStay(spaId),
       amenityIdsBySpa([spaId]),
       loadSpaEditLog(spaId),
@@ -1590,11 +1745,7 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
         spa.listedTreatmentNames == null ? null : String(spa.listedTreatmentNames)
       ),
       openHours: hours,
-      photos: photos.map((p) => ({
-        id: p.id,
-        url: publicPhotoUrl(p.url) ?? p.url,
-        title: p.alt,
-      })),
+      photos: photos.map(toPublicSpaPhoto),
       updatedAt: spa.updatedAt ? new Date(spa.updatedAt as Date | string).toISOString() : null,
       updatedByName: editor?.name?.trim() || null,
       editLog,
@@ -1681,8 +1832,10 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
     if (!file) return reply.code(400).send({ error: "Choose an image file to upload" });
     const buffer = await file.toBuffer();
     const title = multipartField(file, ["title", "alt"]).slice(0, 200);
+    const category = categoryIdFromMultipart(file);
+    if (!category.ok) return reply.code(400).send({ error: "Unknown photo category" });
     try {
-      const saved = await appendUploadedSpaPhoto(spaId, buffer, file.mimetype, title);
+      const saved = await appendUploadedSpaPhoto(spaId, buffer, file.mimetype, title, category.id);
       await recordSpaAdminEdit(spaId, request.user!.id, "photo_added");
       return reply.code(201).send(saved);
     } catch (err) {
@@ -1700,10 +1853,14 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
       .object({
         title: z.string().max(200).optional(),
         cover: z.boolean().optional(),
+        categoryId: z.number().int().positive().nullable().optional(),
       })
       .parse(request.body);
-    if (body.title === undefined && body.cover !== true) {
+    if (body.title === undefined && body.cover !== true && body.categoryId === undefined) {
       return reply.code(400).send({ error: "Nothing to update" });
+    }
+    if (body.categoryId != null && resolveActiveCategoryId(body.categoryId) == null) {
+      return reply.code(400).send({ error: "Unknown photo category" });
     }
     const row = await queryOne<{ spa_id: number; vendor_id: number | null }>(
       `SELECT p.spa_id, s.vendor_id
@@ -1715,6 +1872,9 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
     if (!rejectIfClaimed({ vendor_id: row.vendor_id }, reply)) return;
     if (body.title !== undefined) {
       await execute("UPDATE spa_photos SET alt = ? WHERE id = ?", [body.title, photoId]);
+    }
+    if (body.categoryId !== undefined) {
+      await execute("UPDATE spa_photos SET category_id = ? WHERE id = ?", [body.categoryId, photoId]);
     }
     if (body.cover) {
       const ok = await setSpaPhotoCover(row.spa_id, photoId);

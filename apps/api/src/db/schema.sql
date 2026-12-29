@@ -11,8 +11,8 @@ DROP TABLE IF EXISTS payment_events, wishlist_items, answers, questions,
   spa_closures, spa_open_hours, spa_photos, spa_amenities, spa_languages, spa_dietary_options,
   spa_accommodation_types, spa_inquiries, spa_claim_notes, spa_claim_otps, spa_claims, spas, vendors,
   users, booking_statuses, payment_modes, treatment_categories, amenities,
-  languages, dietary_options, accommodation_types, treatment_medical_conditions,
-  medical_conditions, medical_condition_categories,
+  languages, dietary_options, accommodation_types, photo_categories, treatment_medical_conditions,
+  medical_conditions, medical_condition_categories, review_photo_flags,
   cities, countries, currencies, roles;
 
 SET FOREIGN_KEY_CHECKS = 1;
@@ -342,6 +342,13 @@ CREATE TABLE spa_accommodation_types (
   CONSTRAINT fk_sat_type FOREIGN KEY (accommodation_type_id) REFERENCES accommodation_types(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE photo_categories (
+  id SMALLINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  name VARCHAR(80) NOT NULL UNIQUE,
+  sort_order TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  is_deleted TINYINT(1) NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE spa_photos (
   id BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
   spa_id BIGINT UNSIGNED NOT NULL,
@@ -349,8 +356,11 @@ CREATE TABLE spa_photos (
   url VARCHAR(500) NOT NULL,
   alt VARCHAR(200) NOT NULL DEFAULT '', -- image title / short caption
   sort_order SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  category_id SMALLINT UNSIGNED NULL,
   KEY idx_photo_spa (spa_id, sort_order),
-  CONSTRAINT fk_photo_spa FOREIGN KEY (spa_id) REFERENCES spas(id) ON DELETE CASCADE
+  KEY idx_photo_category (category_id),
+  CONSTRAINT fk_photo_spa FOREIGN KEY (spa_id) REFERENCES spas(id) ON DELETE CASCADE,
+  CONSTRAINT fk_spa_photo_category FOREIGN KEY (category_id) REFERENCES photo_categories(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE spa_open_hours (
@@ -541,8 +551,29 @@ CREATE TABLE review_photos (
   url VARCHAR(500) NOT NULL,
   alt VARCHAR(200) NOT NULL DEFAULT '',
   sort_order SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  hidden_at DATETIME NULL,
+  hidden_by BIGINT UNSIGNED NULL,
   KEY idx_rphoto_review (review_id, sort_order),
-  CONSTRAINT fk_rphoto_review FOREIGN KEY (review_id) REFERENCES reviews(id) ON DELETE CASCADE
+  KEY idx_rphoto_hidden (hidden_at),
+  CONSTRAINT fk_rphoto_review FOREIGN KEY (review_id) REFERENCES reviews(id) ON DELETE CASCADE,
+  CONSTRAINT fk_rphoto_hidden_by FOREIGN KEY (hidden_by) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE review_photo_flags (
+  id BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  photo_id BIGINT UNSIGNED NOT NULL,
+  spa_id BIGINT UNSIGNED NOT NULL,
+  flagged_by BIGINT UNSIGNED NOT NULL,
+  status ENUM('open','dismissed','removed') NOT NULL DEFAULT 'open',
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  resolved_at DATETIME NULL,
+  resolved_by BIGINT UNSIGNED NULL,
+  KEY idx_rpf_status (status, created_at),
+  KEY idx_rpf_photo (photo_id),
+  CONSTRAINT fk_rpf_photo FOREIGN KEY (photo_id) REFERENCES review_photos(id) ON DELETE CASCADE,
+  CONSTRAINT fk_rpf_spa FOREIGN KEY (spa_id) REFERENCES spas(id) ON DELETE CASCADE,
+  CONSTRAINT fk_rpf_flagged_by FOREIGN KEY (flagged_by) REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_rpf_resolved_by FOREIGN KEY (resolved_by) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE review_moderation_events (

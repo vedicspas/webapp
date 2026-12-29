@@ -76,6 +76,7 @@ export const EMPTY_META: StaticMeta = {
   languages: [],
   dietaryOptions: [],
   accommodationTypes: [],
+  photoCategories: [],
   medicalConditionCategories: [],
   medicalConditions: [],
   turnstileSiteKey: null,

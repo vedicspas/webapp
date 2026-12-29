@@ -9,7 +9,7 @@ import {
   type Treatment,
 } from "@vedic/shared";
 import { execute, query, queryOne } from "../db/pool.js";
-import { requireAuth } from "../plugins/auth.js";
+import { optionalAuth, requireAuth } from "../plugins/auth.js";
 import { staticCache } from "../cache/staticCache.js";
 import {
   SPA_SUMMARY_SELECT,
@@ -20,7 +20,15 @@ import {
   type SpaSummaryRow,
 } from "../lib/spaQueries.js";
 import { publicPayloadHasNotes, withFeaturedFirst } from "../lib/featuredSpas.js";
-import { publicPhotoUrl } from "../lib/uploads.js";
+import { SPA_PHOTO_SELECT, toPublicSpaPhoto } from "../lib/spaPhotos.js";
+import {
+  GALLERY_PAGE_SIZE,
+  flagReviewPhoto,
+  loadListingPhotos,
+  spaIdBySlug,
+  type GalleryChip,
+  type GallerySource,
+} from "../lib/listingPhotos.js";
 import { decodeNameList } from "../lib/nameList.js";
 import { loadSpaStay } from "../lib/spaStay.js";
 import { loadProgramRuns, weekdaysFromMask } from "../lib/treatmentSchedule.js";
@@ -334,10 +342,14 @@ export async function spaRoutes(app: FastifyInstance): Promise<void> {
     if (!row) return reply.code(404).send({ error: "Clinic not found" });
 
     const [photos, treatments, hours, amenities, stay] = await Promise.all([
-      query<{ id: number; url: string; alt: string; sortOrder: number }>(
-        "SELECT id, url, alt, sort_order AS sortOrder FROM spa_photos WHERE spa_id = ? ORDER BY sort_order",
-        [row.id]
-      ),
+      query<{
+        id: number;
+        url: string;
+        alt: string;
+        sortOrder: number;
+        categoryId: number | null;
+        categoryName: string | null;
+      }>(`${SPA_PHOTO_SELECT} WHERE p.spa_id = ? ORDER BY p.sort_order, p.id LIMIT 8`, [row.id]),
       query<
         Omit<Treatment, "categoryName" | "retreatWeekdays"> & {
           retreatWeekdays: number | null;
@@ -372,13 +384,7 @@ export async function spaRoutes(app: FastifyInstance): Promise<void> {
       shopifyCollectionHandle: row.shopifyCollectionHandle,
       depositBps: row.depositBps === null ? null : Number(row.depositBps),
       bookingFeeMinor: row.bookingFeeMinor === null ? null : Number(row.bookingFeeMinor),
-      photos: photos.map((p) => ({
-        id: p.id,
-        url: publicPhotoUrl(p.url) ?? p.url,
-        title: p.alt,
-        alt: p.alt,
-        sortOrder: p.sortOrder,
-      })),
+      photos: photos.map(toPublicSpaPhoto),
       treatments: await mapPublicTreatments(treatments),
       openHours: hours,
       ...stay,
@@ -433,6 +439,45 @@ export async function spaRoutes(app: FastifyInstance): Promise<void> {
       email: spa.email?.trim() || null,
       bookingUrl,
     };
+  });
+
+  app.get("/spas/:slug/photos", { preHandler: optionalAuth }, async (request, reply) => {
+    const { slug } = request.params as { slug: string };
+    const spaId = await spaIdBySlug(slug);
+    if (!spaId) return reply.code(404).send({ error: "Clinic not found" });
+    const q = z
+      .object({
+        source: z.enum(["all", "management", "travellers"]).optional(),
+        category: z.string().optional(),
+        page: z.string().optional(),
+        pageSize: z.string().optional(),
+      })
+      .parse(request.query);
+    const source = (q.source ?? "all") as GallerySource;
+    let chip: GalleryChip = "all";
+    if (q.category === "other") chip = "other";
+    else if (q.category && /^\d+$/.test(q.category)) chip = Number(q.category);
+    const page = Math.max(1, Number(q.page ?? 1) || 1);
+    const pageSize = Math.min(48, Math.max(1, Number(q.pageSize ?? GALLERY_PAGE_SIZE) || GALLERY_PAGE_SIZE));
+    return loadListingPhotos({
+      spaId,
+      source,
+      chip,
+      page,
+      pageSize,
+      user: request.user,
+    });
+  });
+
+  app.post("/spas/:slug/review-photos/:photoId/flag", { preHandler: requireAuth }, async (request, reply) => {
+    if (!request.user) return;
+    const photoId = Number((request.params as { photoId: string }).photoId);
+    if (!Number.isInteger(photoId) || photoId <= 0) {
+      return reply.code(400).send({ error: "Invalid photo" });
+    }
+    const result = await flagReviewPhoto({ photoId, userId: request.user.id });
+    if ("error" in result) return reply.code(result.status).send({ error: result.error });
+    return { ok: true };
   });
 }
 

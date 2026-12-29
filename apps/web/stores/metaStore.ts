@@ -15,6 +15,7 @@ const empty: StaticMeta = {
   languages: [],
   dietaryOptions: [],
   accommodationTypes: [],
+  photoCategories: [],
   medicalConditionCategories: [],
   medicalConditions: [],
   turnstileSiteKey: null,

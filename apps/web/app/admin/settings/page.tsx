@@ -86,6 +86,10 @@ export default function AdminSettingsPage() {
           Emails
         </Link>
         {" · "}
+        <Link href="/admin/photo-categories" className="text-veda-700 underline hover:text-veda-900">
+          Photo categories
+        </Link>
+        {" · "}
         <Link href="/admin/accommodation-types" className="text-veda-700 underline hover:text-veda-900">
           Accommodation types
         </Link>

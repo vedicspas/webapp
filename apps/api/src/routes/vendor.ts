@@ -7,13 +7,21 @@ import { staticCache } from "../cache/staticCache.js";
 import { requireAuth } from "../plugins/auth.js";
 import { stripe } from "../lib/stripe.js";
 import { config } from "../config.js";
-import { deleteLocalPhoto, publicPhotoUrl } from "../lib/uploads.js";
+import { deleteLocalPhoto } from "../lib/uploads.js";
 import { toBooking } from "./bookings.js";
 import { toReview, photosByReview } from "./reviews.js";
 import { issueSessionForUserId } from "./auth.js";
 import { ensureVendorAccount } from "../lib/vendorAccount.js";
 import { amenityIdsBySpa, replaceSpaAmenities, replaceSpaOpenHours, saveSpaNameLists } from "../lib/spaQueries.js";
-import { appendUploadedSpaPhoto, multipartField, setSpaPhotoCover } from "../lib/spaPhotos.js";
+import {
+  appendUploadedSpaPhoto,
+  categoryIdFromMultipart,
+  multipartField,
+  resolveActiveCategoryId,
+  SPA_PHOTO_SELECT,
+  setSpaPhotoCover,
+  toPublicSpaPhoto,
+} from "../lib/spaPhotos.js";
 import { decodeNameList } from "../lib/nameList.js";
 import { loadSpaStay, saveSpaStay } from "../lib/spaStay.js";
 import { allocateClinicCode, parseBookingRefInput } from "../lib/bookingRefs.js";
@@ -473,10 +481,14 @@ export async function vendorRoutes(app: FastifyInstance): Promise<void> {
        FROM spa_open_hours WHERE spa_id = ? ORDER BY weekday`,
       [spaId]
     );
-    const photos = await query<{ id: number; url: string; alt: string; sortOrder: number }>(
-      "SELECT id, url, alt, sort_order AS sortOrder FROM spa_photos WHERE spa_id = ? ORDER BY sort_order",
-      [spaId]
-    );
+    const photos = await query<{
+      id: number;
+      url: string;
+      alt: string;
+      sortOrder: number;
+      categoryId: number | null;
+      categoryName: string | null;
+    }>(`${SPA_PHOTO_SELECT} WHERE p.spa_id = ? ORDER BY p.sort_order, p.id`, [spaId]);
     const stay = await loadSpaStay(spaId);
     const amenities = await amenityIdsBySpa([spaId]);
     return {
@@ -503,13 +515,7 @@ export async function vendorRoutes(app: FastifyInstance): Promise<void> {
         medicalConditions: medicalConditions.get(t.id) ?? [],
       })),
       openHours: hours,
-      photos: photos.map((p) => ({
-        id: p.id,
-        url: publicPhotoUrl(p.url) ?? p.url,
-        title: p.alt,
-        alt: p.alt,
-        sortOrder: p.sortOrder,
-      })),
+      photos: photos.map(toPublicSpaPhoto),
       amenityIds: amenities.get(spaId) ?? [],
       amenitiesOther: decodeNameList(spa.amenitiesOther == null ? null : String(spa.amenitiesOther)),
       listedTreatmentNames: decodeNameList(
@@ -552,8 +558,10 @@ export async function vendorRoutes(app: FastifyInstance): Promise<void> {
       if (!file) return reply.code(400).send({ error: "Choose an image file to upload" });
       const buffer = await file.toBuffer();
       const title = multipartField(file, ["title", "alt"]).slice(0, 200);
+      const category = categoryIdFromMultipart(file);
+      if (!category.ok) return reply.code(400).send({ error: "Unknown photo category" });
       try {
-        const saved = await appendUploadedSpaPhoto(spaId, buffer, file.mimetype, title);
+        const saved = await appendUploadedSpaPhoto(spaId, buffer, file.mimetype, title, category.id);
         return reply.code(201).send(saved);
       } catch (err) {
         const status = (err as { statusCode?: number }).statusCode ?? 400;
@@ -566,18 +574,30 @@ export async function vendorRoutes(app: FastifyInstance): Promise<void> {
         url: z.string().url(),
         title: z.string().max(200).optional(),
         alt: z.string().max(200).optional(),
+        categoryId: z.number().int().positive().nullable().optional(),
       })
       .parse(request.body);
     const title = (body.title ?? body.alt ?? "").slice(0, 200);
+    const categoryId =
+      body.categoryId == null ? null : resolveActiveCategoryId(body.categoryId);
+    if (body.categoryId != null && categoryId == null) {
+      return reply.code(400).send({ error: "Unknown photo category" });
+    }
     const max = await queryOne<{ m: number }>(
       "SELECT COALESCE(MAX(sort_order), -1) AS m FROM spa_photos WHERE spa_id = ?",
       [spaId]
     );
     const result = await execute(
-      "INSERT INTO spa_photos (spa_id, url, alt, sort_order) VALUES (?,?,?,?)",
-      [spaId, body.url, title, Number(max?.m ?? -1) + 1]
+      "INSERT INTO spa_photos (spa_id, url, alt, sort_order, category_id) VALUES (?,?,?,?,?)",
+      [spaId, body.url, title, Number(max?.m ?? -1) + 1, categoryId]
     );
-    return reply.code(201).send({ id: result.insertId, url: body.url, title, alt: title });
+    return reply.code(201).send({
+      id: result.insertId,
+      url: body.url,
+      title,
+      alt: title,
+      categoryId,
+    });
   });
 
   app.patch("/vendor/photos/:photoId", async (request, reply) => {
@@ -588,10 +608,14 @@ export async function vendorRoutes(app: FastifyInstance): Promise<void> {
       .object({
         title: z.string().max(200).optional(),
         cover: z.boolean().optional(),
+        categoryId: z.number().int().positive().nullable().optional(),
       })
       .parse(request.body);
-    if (body.title === undefined && body.cover !== true) {
+    if (body.title === undefined && body.cover !== true && body.categoryId === undefined) {
       return reply.code(400).send({ error: "Nothing to update" });
+    }
+    if (body.categoryId != null && resolveActiveCategoryId(body.categoryId) == null) {
+      return reply.code(400).send({ error: "Unknown photo category" });
     }
     const row = await queryOne<{ spa_id: number }>(
       `SELECT p.spa_id FROM spa_photos p JOIN spas s ON s.id = p.spa_id
@@ -602,6 +626,13 @@ export async function vendorRoutes(app: FastifyInstance): Promise<void> {
     if (body.title !== undefined) {
       await execute("UPDATE spa_photos SET alt = ? WHERE id = ? AND spa_id = ?", [
         body.title,
+        photoId,
+        row.spa_id,
+      ]);
+    }
+    if (body.categoryId !== undefined) {
+      await execute("UPDATE spa_photos SET category_id = ? WHERE id = ? AND spa_id = ?", [
+        body.categoryId,
         photoId,
         row.spa_id,
       ]);

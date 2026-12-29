@@ -8,6 +8,7 @@ import {
   DIETARY_NAMES,
   LANGUAGE_NAMES,
   MEDICAL_CONDITION_GROUPS,
+  PHOTO_CATEGORY_NAMES,
   countriesInsertSql,
 } from "./lookups.js";
 
@@ -643,6 +644,54 @@ async function applyPatches(conn: mysql.Connection): Promise<void> {
   await run(conn, "ALTER TABLE dietary_options ADD COLUMN IF NOT EXISTS is_active TINYINT(1) NOT NULL DEFAULT 1");
   await run(conn, "ALTER TABLE dietary_options ADD COLUMN IF NOT EXISTS is_suspended TINYINT(1) NOT NULL DEFAULT 0");
   await run(conn, "ALTER TABLE dietary_options ADD COLUMN IF NOT EXISTS is_deleted TINYINT(1) NOT NULL DEFAULT 0");
+
+  await run(
+    conn,
+    `CREATE TABLE IF NOT EXISTS photo_categories (
+      id SMALLINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+      name VARCHAR(80) NOT NULL UNIQUE,
+      sort_order TINYINT UNSIGNED NOT NULL DEFAULT 0,
+      is_deleted TINYINT(1) NOT NULL DEFAULT 0
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`
+  );
+  for (const [i, name] of PHOTO_CATEGORY_NAMES.entries()) {
+    await conn.query("INSERT IGNORE INTO photo_categories (name, sort_order) VALUES (?, ?)", [name, i + 1]);
+    await conn.query("UPDATE photo_categories SET sort_order = ? WHERE name = ?", [i + 1, name]);
+  }
+  await run(conn, "ALTER TABLE spa_photos ADD COLUMN IF NOT EXISTS category_id SMALLINT UNSIGNED NULL");
+  await run(conn, "ALTER TABLE spa_photos ADD INDEX idx_photo_category (category_id)");
+  await run(
+    conn,
+    `ALTER TABLE spa_photos
+       ADD CONSTRAINT fk_spa_photo_category FOREIGN KEY (category_id) REFERENCES photo_categories(id)`
+  );
+  await run(conn, "ALTER TABLE review_photos ADD COLUMN IF NOT EXISTS hidden_at DATETIME NULL");
+  await run(conn, "ALTER TABLE review_photos ADD COLUMN IF NOT EXISTS hidden_by BIGINT UNSIGNED NULL");
+  await run(conn, "ALTER TABLE review_photos ADD INDEX idx_rphoto_hidden (hidden_at)");
+  await run(
+    conn,
+    `ALTER TABLE review_photos
+       ADD CONSTRAINT fk_rphoto_hidden_by FOREIGN KEY (hidden_by) REFERENCES users(id) ON DELETE SET NULL`
+  );
+  await run(
+    conn,
+    `CREATE TABLE IF NOT EXISTS review_photo_flags (
+      id BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+      photo_id BIGINT UNSIGNED NOT NULL,
+      spa_id BIGINT UNSIGNED NOT NULL,
+      flagged_by BIGINT UNSIGNED NOT NULL,
+      status ENUM('open','dismissed','removed') NOT NULL DEFAULT 'open',
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      resolved_at DATETIME NULL,
+      resolved_by BIGINT UNSIGNED NULL,
+      KEY idx_rpf_status (status, created_at),
+      KEY idx_rpf_photo (photo_id),
+      CONSTRAINT fk_rpf_photo FOREIGN KEY (photo_id) REFERENCES review_photos(id) ON DELETE CASCADE,
+      CONSTRAINT fk_rpf_spa FOREIGN KEY (spa_id) REFERENCES spas(id) ON DELETE CASCADE,
+      CONSTRAINT fk_rpf_flagged_by FOREIGN KEY (flagged_by) REFERENCES users(id) ON DELETE CASCADE,
+      CONSTRAINT fk_rpf_resolved_by FOREIGN KEY (resolved_by) REFERENCES users(id) ON DELETE SET NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`
+  );
 
   console.log("Schema patches applied.");
 }

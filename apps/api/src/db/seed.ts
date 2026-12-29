@@ -1,6 +1,12 @@
 import bcrypt from "bcryptjs";
 import { pool, execute, query } from "./pool.js";
-import { ACCOMMODATION_NAMES, DIETARY_NAMES, LANGUAGE_NAMES, countriesInsertSql } from "./lookups.js";
+import {
+  ACCOMMODATION_NAMES,
+  DIETARY_NAMES,
+  LANGUAGE_NAMES,
+  PHOTO_CATEGORY_NAMES,
+  countriesInsertSql,
+} from "./lookups.js";
 
 async function insert(sql: string, params: unknown[]): Promise<number> {
   const result = await execute(sql, params);
@@ -107,6 +113,10 @@ async function main() {
   }
   for (const name of ACCOMMODATION_NAMES) {
     await execute("INSERT IGNORE INTO accommodation_types (name) VALUES (?)", [name]);
+  }
+  for (const [i, name] of PHOTO_CATEGORY_NAMES.entries()) {
+    await execute("INSERT IGNORE INTO photo_categories (name, sort_order) VALUES (?, ?)", [name, i + 1]);
+    await execute("UPDATE photo_categories SET sort_order = ? WHERE name = ?", [i + 1, name]);
   }
 
   // ---- Users ----

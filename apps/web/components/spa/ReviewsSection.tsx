@@ -4,7 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
-import type { Review, ReviewAspectId, ReviewListResponse, ReviewSummary } from "@vedic/shared";
+import type { Review, ReviewAspectId, ReviewListResponse, ReviewPhoto, ReviewSummary } from "@vedic/shared";
 import {
   DISTRIBUTION_LABELS,
   MAX_REVIEW_PHOTO_BYTES,
@@ -24,6 +24,9 @@ import { easeScrollTo } from "@/lib/smoothScroll";
 import { clearToast, toast } from "@/stores/toastStore";
 import { useReviewFormStore } from "@/stores/reviewFormStore";
 import { PHOTO_ACCEPT, PHOTO_TYPES_HINT } from "@/lib/photoAccept";
+import { PhotoLightbox } from "@/components/spa/PhotoLightbox";
+import { ReviewPhotoFlag } from "@/components/spa/ReviewPhotoFlag";
+import { useListingPhotoModeration } from "@/stores/listingPhotoModerationStore";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4100";
 
@@ -447,7 +450,59 @@ function ReviewForm({
   );
 }
 
-function ReviewCard({ review }: { review: Review }) {
+function ReviewPhotos({
+  slug,
+  photos,
+  authorName,
+}: {
+  slug: string;
+  photos: ReviewPhoto[];
+  authorName?: string;
+}) {
+  const hiddenPhotoIds = useListingPhotoModeration((s) => s.hiddenPhotoIds);
+  const visible = photos.filter((p) => !hiddenPhotoIds.includes(p.id));
+  const [currentKey, setCurrentKey] = useState<string | null>(null);
+  if (visible.length === 0) return null;
+  const items = visible.map((photo) => ({
+    key: `r-${photo.id}`,
+    url: photo.url,
+    caption: photo.alt || "",
+    subtitle: authorName ? `Patient photo · ${authorName}` : "Patient photo",
+    photoId: photo.id,
+    traveller: true,
+  }));
+  return (
+    <>
+      <div className="mt-3 flex gap-2 overflow-x-auto">
+        {visible.map((photo) => (
+          <div key={photo.id} className="relative h-24 w-32 shrink-0">
+            <button
+              type="button"
+              className="relative h-full w-full cursor-zoom-in overflow-hidden rounded-lg"
+              aria-label={photo.alt || "Open photo"}
+              onClick={() => setCurrentKey(`r-${photo.id}`)}
+            >
+              <Image src={photo.url} alt={photo.alt || ""} fill className="object-cover" sizes="128px" />
+            </button>
+            <ReviewPhotoFlag slug={slug} photoId={photo.id} />
+          </div>
+        ))}
+      </div>
+      {currentKey ? (
+        <PhotoLightbox
+          items={items}
+          currentKey={currentKey}
+          onCurrentKey={(key) => setCurrentKey(key)}
+          onClose={() => setCurrentKey(null)}
+          spaName={authorName ? `${authorName}'s photo` : "Review photo"}
+          slug={slug}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function ReviewCard({ review, slug }: { review: Review; slug: string }) {
   const visit = monthLabel(review.visitedOn);
   return (
     <article className="rounded-2xl border border-veda-100 bg-white p-4">
@@ -494,13 +549,7 @@ function ReviewCard({ review }: { review: Review }) {
         })}
       </dl>
       {review.photos.length > 0 ? (
-        <div className="mt-3 flex gap-2 overflow-x-auto">
-          {review.photos.map((photo) => (
-            <div key={photo.id} className="relative h-24 w-32 shrink-0 overflow-hidden rounded-lg">
-              <Image src={photo.url} alt={photo.alt || ""} fill className="object-cover" sizes="128px" />
-            </div>
-          ))}
-        </div>
+        <ReviewPhotos slug={slug} photos={review.photos} authorName={review.user.name} />
       ) : null}
       {review.response ? (
         <div className="mt-3 rounded-xl bg-turmeric-50 p-3">
@@ -679,7 +728,7 @@ export function ReviewsSection({ slug, initial }: { slug: string; initial: Revie
 
       <div className="mt-4 space-y-4">
         {reviews.map((review) => (
-          <ReviewCard key={review.id} review={review} />
+          <ReviewCard key={review.id} review={review} slug={slug} />
         ))}
       </div>
 

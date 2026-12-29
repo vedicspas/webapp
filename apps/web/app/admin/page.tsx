@@ -36,6 +36,7 @@ interface Stats {
   claimsPending: number;
   inquiries: number;
   dietaryPending: number;
+  photoFlagsOpen: number;
 }
 
 interface AdminVendor {
@@ -614,6 +615,12 @@ export default function AdminPage() {
           </Link>
           <Link href="/admin/cities" className="text-veda-700 underline hover:text-veda-900">
             Cities
+          </Link>
+          <Link href="/admin/photo-flags" className="text-veda-700 underline hover:text-veda-900">
+            Photo flags{stats?.photoFlagsOpen ? ` (${stats.photoFlagsOpen})` : ""}
+          </Link>
+          <Link href="/admin/photo-categories" className="text-veda-700 underline hover:text-veda-900">
+            Photo categories
           </Link>
           <Link href="/admin/accommodation-types" className="text-veda-700 underline hover:text-veda-900">
             Accommodation types

@@ -18,12 +18,13 @@ import {
 import { ON_REQUEST_LABELS, WEEKDAYS, shortDate } from "@/lib/format";
 import { isHttpUrl, normalizeHttpUrl, type OnRequestFlag } from "@vedic/shared";
 import { PHOTO_ACCEPT_WITH_GIF } from "@/lib/photoAccept";
+import { PhotoCategorySelect } from "@/components/PhotoCategorySelect";
 
 const input = "mt-1 w-full rounded-lg border border-veda-200 px-3 py-2 text-sm";
 const label = "block text-sm font-medium";
 
-type PendingPhoto = { key: string; file: File; title: string; preview: string };
-type SavedPhoto = { id: number; url: string; title: string };
+type PendingPhoto = { key: string; file: File; title: string; preview: string; categoryId: number | null };
+type SavedPhoto = { id: number; url: string; title: string; categoryId: number | null };
 
 function promoteSaved(list: SavedPhoto[], photoId: number): SavedPhoto[] {
   const cover = list.find((p) => p.id === photoId);
@@ -188,7 +189,12 @@ export function AdminClinicForm({ mode, spaId }: { mode: "create" | "edit"; spaI
     setFamilyAccommodation(data.familyAccommodation ?? null);
     setTreatmentNames((data.listedTreatmentNames ?? []).join(", "));
     setHours(hoursFromOpen(data.openHours ?? []));
-    setSavedPhotos(data.photos ?? []);
+    setSavedPhotos(
+      (data.photos ?? []).map((p) => ({
+        ...p,
+        categoryId: p.categoryId ?? null,
+      }))
+    );
   }, []);
 
   useEffect(() => {
@@ -244,6 +250,7 @@ export function AdminClinicForm({ mode, spaId }: { mode: "create" | "edit"; spaI
       file,
       title: file.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").trim(),
       preview: URL.createObjectURL(file),
+      categoryId: null as number | null,
     }));
     setPendingPhotos((list) => [...list, ...next]);
     setFileInputKey((k) => k + 1);
@@ -275,6 +282,15 @@ export function AdminClinicForm({ mode, spaId }: { mode: "create" | "edit"; spaI
       toast("Photo description saved.");
     } catch (err) {
       toast(err instanceof Error ? err.message : "Could not update description", "error");
+    }
+  }
+
+  async function saveSavedPhotoCategory(photoId: number, categoryId: number | null) {
+    setSavedPhotos((list) => list.map((p) => (p.id === photoId ? { ...p, categoryId } : p)));
+    try {
+      await call(`/admin/photos/${photoId}`, { method: "PATCH", body: { categoryId } });
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Could not update category", "error");
     }
   }
 
@@ -340,8 +356,14 @@ export function AdminClinicForm({ mode, spaId }: { mode: "create" | "edit"; spaI
       const data = new FormData();
       data.append("file", photo.file);
       data.append("title", photo.title.trim());
+      if (photo.categoryId) data.append("categoryId", String(photo.categoryId));
       const created = await call<SavedPhoto>(`/admin/spas/${id}/photos`, { method: "POST", body: data });
-      uploaded.push({ id: created.id, url: created.url, title: created.title || photo.title.trim() });
+      uploaded.push({
+        id: created.id,
+        url: created.url,
+        title: created.title || photo.title.trim(),
+        categoryId: created.categoryId ?? photo.categoryId,
+      });
       if (photo.key === coverKey) coverId = created.id;
     }
     pendingPhotos.forEach((p) => URL.revokeObjectURL(p.preview));
@@ -679,6 +701,10 @@ export function AdminClinicForm({ mode, spaId }: { mode: "create" | "edit"; spaI
                           void saveSavedPhotoTitle(p.id, title);
                         }}
                       />
+                      <PhotoCategorySelect
+                        value={p.categoryId}
+                        onChange={(categoryId) => void saveSavedPhotoCategory(p.id, categoryId)}
+                      />
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                         {!isCover ? (
                           <button
@@ -722,6 +748,14 @@ export function AdminClinicForm({ mode, spaId }: { mode: "create" | "edit"; spaI
                         onChange={(e) =>
                           setPendingPhotos((list) =>
                             list.map((x) => (x.key === p.key ? { ...x, title: e.target.value } : x))
+                          )
+                        }
+                      />
+                      <PhotoCategorySelect
+                        value={p.categoryId}
+                        onChange={(categoryId) =>
+                          setPendingPhotos((list) =>
+                            list.map((x) => (x.key === p.key ? { ...x, categoryId } : x))
                           )
                         }
                       />

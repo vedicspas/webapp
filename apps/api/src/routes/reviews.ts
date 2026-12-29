@@ -94,7 +94,9 @@ export async function photosByReview(reviewIds: number[]): Promise<Map<number, R
     sort_order: number;
   }>(
     `SELECT id, review_id, url, alt, sort_order FROM review_photos
-     WHERE review_id IN (${reviewIds.map(() => "?").join(",")}) ORDER BY sort_order, id`,
+     WHERE review_id IN (${reviewIds.map(() => "?").join(",")})
+       AND hidden_at IS NULL
+     ORDER BY sort_order, id`,
     reviewIds
   );
   for (const row of rows) {

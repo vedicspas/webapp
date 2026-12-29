@@ -152,11 +152,7 @@ export default async function SpaPage({ params }: PageProps<"/spas/[slug]">) {
         </div>
       </ListingStickyNav>
 
-      {spa.photos.length > 0 ? (
-        <div className="mt-5">
-          <PhotoGallery photos={spa.photos} spaName={spa.name} spaId={spa.id} />
-        </div>
-      ) : null}
+      <PhotoGallery photos={spa.photos} spaName={spa.name} spaId={spa.id} slug={spa.slug} />
 
       <div className="mt-6 grid gap-8 lg:grid-cols-[1fr_380px]">
         <div className="min-w-0">

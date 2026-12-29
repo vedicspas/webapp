@@ -106,6 +106,7 @@ export interface StaticMeta {
   languages: NamedLookup[];
   dietaryOptions: NamedLookup[];
   accommodationTypes: NamedLookup[];
+  photoCategories: NamedLookup[];
   medicalConditionCategories: MedicalConditionCategory[];
   medicalConditions: MedicalCondition[];
   turnstileSiteKey?: string | null;
@@ -177,6 +178,42 @@ export interface SpaPhoto {
   title: string;
   alt: string;
   sortOrder: number;
+  categoryId: number | null;
+  categoryName: string | null;
+}
+
+export type ListingPhotoSource = "management" | "traveller";
+
+export interface ListingPhoto {
+  key: string;
+  photoId: number;
+  source: ListingPhotoSource;
+  url: string;
+  caption: string;
+  categoryId: number | null;
+  categoryName: string | null;
+  postedAt: string | null;
+  authorName: string | null;
+  reviewId: number | null;
+}
+
+export interface ListingPhotoCounts {
+  all: number;
+  management: number;
+  travellers: number;
+  other: number;
+  categories: Array<{ id: number; name: string; count: number }>;
+}
+
+export interface ListingPhotoPage {
+  items: ListingPhoto[];
+  page: number;
+  pageSize: number;
+  total: number;
+  counts: ListingPhotoCounts;
+  canFlag: boolean;
+  canModerate: boolean;
+  flaggedPhotoIds: number[];
 }
 
 export interface SpaSummary {

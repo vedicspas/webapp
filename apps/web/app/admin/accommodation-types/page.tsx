@@ -120,6 +120,10 @@ export default function AdminAccommodationTypesPage() {
           Site settings
         </Link>
         {" · "}
+        <Link href="/admin/photo-categories" className="text-veda-700 underline hover:text-veda-900">
+          Photo categories
+        </Link>
+        {" · "}
         <Link href="/admin/dietary-options" className="text-veda-700 underline hover:text-veda-900">
           Dietary options
         </Link>

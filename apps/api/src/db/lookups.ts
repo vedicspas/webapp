@@ -60,6 +60,17 @@ export const DIETARY_NAMES = [
   "Non-vegetarian",
 ];
 
+export const PHOTO_CATEGORY_NAMES = [
+  "Facilities and grounds",
+  "Patient accommodation",
+  "Food and dining",
+  "Treatment rooms",
+  "Treatments & Therapies",
+  "Doctors and staff",
+  "Yoga and meditation facilities",
+  "Other amenities",
+];
+
 export const ACCOMMODATION_NAMES = [
   "Standard room",
   "Deluxe room",

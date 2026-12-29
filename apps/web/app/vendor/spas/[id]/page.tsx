@@ -17,6 +17,7 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { VendorEditNav } from "@/components/vendor/VendorEditNav";
 import { isHttpUrl, normalizeHttpUrl, type OnRequestFlag, type StaticMeta } from "@vedic/shared";
 import { PHOTO_ACCEPT_WITH_GIF } from "@/lib/photoAccept";
+import { PhotoCategorySelect } from "@/components/PhotoCategorySelect";
 
 interface VendorProgramBatch {
   id: number;
@@ -105,6 +106,7 @@ interface VendorPhoto {
   title: string;
   alt: string;
   sortOrder: number;
+  categoryId: number | null;
 }
 
 interface PendingPhoto {
@@ -112,6 +114,7 @@ interface PendingPhoto {
   file: File;
   title: string;
   preview: string;
+  categoryId: number | null;
 }
 
 function promoteVendorPhoto(list: VendorPhoto[], photoId: number): VendorPhoto[] {
@@ -352,6 +355,7 @@ export default function VendorSpaEditPage() {
         ...p,
         title: p.title || p.alt || "",
         alt: p.alt || p.title || "",
+        categoryId: p.categoryId ?? null,
       }))
     );
     setHours(
@@ -481,7 +485,10 @@ export default function VendorSpaEditPage() {
         await persistTreatment(treatments[i], i);
       }
       for (const p of photos) {
-        await call(`/vendor/photos/${p.id}`, { method: "PATCH", body: { title: p.title.trim() } });
+        await call(`/vendor/photos/${p.id}`, {
+          method: "PATCH",
+          body: { title: p.title.trim(), categoryId: p.categoryId },
+        });
       }
       if (pendingPhotos.length > 0) {
         await uploadPending({ quiet: true });
@@ -507,6 +514,7 @@ export default function VendorSpaEditPage() {
       file,
       title: file.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").trim(),
       preview: URL.createObjectURL(file),
+      categoryId: null,
     }));
     setPendingPhotos((list) => [...list, ...next]);
     setFileInputKey((k) => k + 1);
@@ -533,10 +541,14 @@ export default function VendorSpaEditPage() {
         const data = new FormData();
         data.append("file", item.file);
         data.append("title", item.title.trim());
-        const created = await call<{ id: number; url: string; title?: string; alt?: string }>(
-          `/vendor/spas/${id}/photos`,
-          { method: "POST", body: data }
-        );
+        if (item.categoryId) data.append("categoryId", String(item.categoryId));
+        const created = await call<{
+          id: number;
+          url: string;
+          title?: string;
+          alt?: string;
+          categoryId?: number | null;
+        }>(`/vendor/spas/${id}/photos`, { method: "POST", body: data });
         const title = created.title || created.alt || item.title.trim();
         uploaded.push({
           id: created.id,
@@ -544,6 +556,7 @@ export default function VendorSpaEditPage() {
           title,
           alt: title,
           sortOrder: photos.length + uploaded.length,
+          categoryId: created.categoryId ?? item.categoryId,
         });
         if (item.key === coverKey) coverId = created.id;
       }
@@ -578,6 +591,15 @@ export default function VendorSpaEditPage() {
       toast("Photo title saved.");
     } catch (err) {
       toast(err instanceof Error ? err.message : "Could not update title", "error");
+    }
+  }
+
+  async function savePhotoCategory(photoId: number, categoryId: number | null) {
+    setPhotos((list) => list.map((p) => (p.id === photoId ? { ...p, categoryId } : p)));
+    try {
+      await call(`/vendor/photos/${photoId}`, { method: "PATCH", body: { categoryId } });
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Could not update category", "error");
     }
   }
 
@@ -1055,8 +1077,8 @@ export default function VendorSpaEditPage() {
           <h2 className="font-semibold text-veda-900">Photos</h2>
           <p className="text-sm text-foreground/60">
             Select one or more JPEG, PNG, WebP, or GIF files (up to 8&nbsp;MB each). Give each
-            image a short description — it appears on your public listing. Set any photo as the
-            cover; it is used on search cards and when the listing is shared.
+            image a short description and a category. Set any photo as the cover; it is used on
+            search cards and when the listing is shared.
           </p>
           {photos.length > 0 ? (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -1093,6 +1115,10 @@ export default function VendorSpaEditPage() {
                           if (title === (e.currentTarget.dataset.saved ?? "").trim()) return;
                           void savePhotoTitle(p.id, title);
                         }}
+                      />
+                      <PhotoCategorySelect
+                        value={p.categoryId}
+                        onChange={(categoryId) => void savePhotoCategory(p.id, categoryId)}
                       />
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                         {!isCover ? (
@@ -1144,6 +1170,14 @@ export default function VendorSpaEditPage() {
                         onChange={(e) =>
                           setPendingPhotos((list) =>
                             list.map((x) => (x.key === p.key ? { ...x, title: e.target.value } : x))
+                          )
+                        }
+                      />
+                      <PhotoCategorySelect
+                        value={p.categoryId}
+                        onChange={(categoryId) =>
+                          setPendingPhotos((list) =>
+                            list.map((x) => (x.key === p.key ? { ...x, categoryId } : x))
                           )
                         }
                       />
