@@ -16,6 +16,7 @@ import { TreatmentCaption } from "@/components/TreatmentCaption";
 import { TreatmentDescription } from "@/components/spa/TreatmentDescription";
 import { SpaLocationLink, SpaLocationPreview, SpaLocationProvider } from "@/components/spa/SpaLocation";
 import { ShareListing } from "@/components/spa/ShareListing";
+import { WriteReviewLink } from "@/components/spa/WriteReviewLink";
 import { ClaimClinicControl, ClaimUiProvider } from "@/components/spa/ClaimClinicLightbox";
 import { UnclaimedListingAside } from "@/components/spa/ExpressInterestCard";
 import { WishlistButton } from "@/components/WishlistButton";
@@ -132,7 +133,8 @@ export default async function SpaPage({ params }: PageProps<"/spas/[slug]">) {
           </p>
           <div className="mt-1 flex items-start justify-between gap-3">
             <h1 className="min-w-0 text-2xl font-bold text-veda-900 sm:text-3xl">{spa.name}</h1>
-            <div className="flex shrink-0 items-center gap-1">
+            <div className="flex shrink-0 items-center gap-3">
+              <WriteReviewLink />
               {spa.photos.length === 0 ? <WishlistButton spaId={spa.id} className="shadow-none" /> : null}
               <ShareListing title={spa.name} text={spa.shortDescription} path={`/spas/${spa.slug}`} />
             </div>

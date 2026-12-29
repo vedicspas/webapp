@@ -22,6 +22,7 @@ import { UserAvatar } from "@/components/UserAvatar";
 import { ReviewAuthLightbox } from "@/components/spa/ReviewAuthLightbox";
 import { easeScrollTo } from "@/lib/smoothScroll";
 import { clearToast, toast } from "@/stores/toastStore";
+import { useReviewFormStore } from "@/stores/reviewFormStore";
 import { PHOTO_ACCEPT, PHOTO_TYPES_HINT } from "@/lib/photoAccept";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4100";
@@ -340,6 +341,11 @@ function ReviewForm({
         <label htmlFor={photosId} className="block text-sm font-medium">
           Photographs (optional, max {MAX_REVIEW_PHOTOS})
         </label>
+        <p className="mt-2 text-xs leading-6 text-foreground/70">
+          Upload only photos from your own clinic experience that you have the right to share. Do not
+          include identifiable patients, private medical information, copyrighted images or
+          inappropriate content.
+        </p>
         <input
           id={photosId}
           ref={photoInputRef}
@@ -355,7 +361,7 @@ function ReviewForm({
             e.target.value = "";
           }}
         />
-        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+        <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
           <button
             type="button"
             onClick={() => {
@@ -393,8 +399,13 @@ function ReviewForm({
         </ul>
       ) : null}
 
-      <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" checked={genuine} onChange={(e) => setGenuine(e.target.checked)} />
+      <label className="flex items-center gap-2 pt-3 text-sm">
+        <input
+          type="checkbox"
+          className="size-4 shrink-0"
+          checked={genuine}
+          onChange={(e) => setGenuine(e.target.checked)}
+        />
         <span>
           I confirm this review is a genuine personal experience. <span className="text-red-600">*</span>
         </span>
@@ -520,6 +531,12 @@ export function ReviewsSection({ slug, initial }: { slug: string; initial: Revie
   const [summary, setSummary] = useState(initial.summary ?? EMPTY_SUMMARY);
   const [page, setPage] = useState(1);
   const [showForm, setShowForm] = useState(false);
+  const openNonce = useReviewFormStore((s) => s.openNonce);
+
+  useEffect(() => {
+    if (openNonce === 0) return;
+    setShowForm(true);
+  }, [openNonce]);
 
   useEffect(() => {
     if (!showForm) return;
@@ -527,7 +544,7 @@ export function ReviewsSection({ slug, initial }: { slug: string; initial: Revie
     if (!el) return;
     const id = window.setTimeout(() => easeScrollTo(el), 80);
     return () => window.clearTimeout(id);
-  }, [showForm]);
+  }, [showForm, openNonce]);
 
   useEffect(() => {
     if (!session?.apiToken || resumeLock.current) return;
