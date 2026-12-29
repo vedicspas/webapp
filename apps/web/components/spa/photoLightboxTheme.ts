@@ -9,6 +9,9 @@ export function lightboxChrome() {
     panel: light
       ? "absolute inset-y-4 left-[5%] right-[5%] z-10 flex flex-col overflow-hidden rounded-2xl bg-white text-veda-900 shadow-2xl"
       : "absolute inset-y-4 left-[5%] right-[5%] z-10 flex flex-col overflow-hidden rounded-2xl bg-neutral-950 text-white shadow-2xl",
+    viewerPanel: light
+      ? "absolute inset-2 z-10 flex flex-col overflow-hidden rounded-2xl bg-white text-veda-900 shadow-2xl sm:inset-y-4 sm:left-[5%] sm:right-[5%]"
+      : "absolute inset-2 z-10 flex flex-col overflow-hidden rounded-2xl bg-neutral-950 text-white shadow-2xl sm:inset-y-4 sm:left-[5%] sm:right-[5%]",
     header: light ? "text-veda-900" : "text-white",
     muted: light ? "text-foreground/55" : "text-white/70",
     close: light ? "rounded-full px-3 py-1 hover:bg-veda-100" : "rounded-full px-3 py-1 hover:bg-white/10",
