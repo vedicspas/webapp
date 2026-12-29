@@ -7,6 +7,7 @@ import { useSession } from "next-auth/react";
 import type { SessionUser } from "@vedic/shared";
 import { useApi } from "@/lib/useApi";
 import { compressImageForUpload } from "@/lib/compressImage";
+import { PHOTO_ACCEPT } from "@/lib/photoAccept";
 import { resolvePhotoSrc } from "@/components/RemotePhoto";
 
 export default function EditProfilePage() {
@@ -127,7 +128,7 @@ export default function EditProfilePage() {
             <input
               ref={fileRef}
               type="file"
-              accept="image/jpeg,image/png,image/webp"
+              accept={PHOTO_ACCEPT}
               className="hidden"
               onChange={onPick}
             />

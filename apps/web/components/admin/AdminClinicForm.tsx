@@ -17,6 +17,7 @@ import {
 } from "@/components/admin/DuplicateClinicModal";
 import { ON_REQUEST_LABELS, WEEKDAYS, shortDate } from "@/lib/format";
 import { isHttpUrl, normalizeHttpUrl, type OnRequestFlag } from "@vedic/shared";
+import { PHOTO_ACCEPT_WITH_GIF } from "@/lib/photoAccept";
 
 const input = "mt-1 w-full rounded-lg border border-veda-200 px-3 py-2 text-sm";
 const label = "block text-sm font-medium";
@@ -747,7 +748,7 @@ export function AdminClinicForm({ mode, spaId }: { mode: "create" | "edit"; spaI
             className={input}
             type="file"
             multiple
-            accept="image/jpeg,image/png,image/webp,image/gif"
+            accept={PHOTO_ACCEPT_WITH_GIF}
             onChange={(e) => queuePhotos(e.target.files)}
           />
         </section>

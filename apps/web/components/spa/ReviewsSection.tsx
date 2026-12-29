@@ -21,7 +21,8 @@ import { RatingControl, RatingDisplay, RatingStars } from "@/components/RatingSt
 import { UserAvatar } from "@/components/UserAvatar";
 import { ReviewAuthLightbox } from "@/components/spa/ReviewAuthLightbox";
 import { easeScrollTo } from "@/lib/smoothScroll";
-import { toast } from "@/stores/toastStore";
+import { clearToast, toast } from "@/stores/toastStore";
+import { PHOTO_ACCEPT, PHOTO_TYPES_HINT } from "@/lib/photoAccept";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4100";
 
@@ -74,6 +75,8 @@ function ReviewForm({
 }) {
   const { data: session, update } = useSession();
   const overallId = useId();
+  const photosId = useId();
+  const photoInputRef = useRef<HTMLInputElement>(null);
   const pendingBody = useRef<FormData | null>(null);
   const pendingPayload = useRef<unknown>(null);
   const [authOpen, setAuthOpen] = useState(false);
@@ -333,20 +336,41 @@ function ReviewForm({
         })}
       </div>
 
-      <label className="block text-sm font-medium">
-        Photographs (optional, max {MAX_REVIEW_PHOTOS})
+      <div>
+        <label htmlFor={photosId} className="block text-sm font-medium">
+          Photographs (optional, max {MAX_REVIEW_PHOTOS})
+        </label>
         <input
+          id={photosId}
+          ref={photoInputRef}
           type="file"
-          accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+          accept={PHOTO_ACCEPT}
           multiple
-          className="mt-1 block w-full text-sm font-normal"
+          className="sr-only"
           onChange={(e) => {
+            setError(null);
+            clearToast();
             const picked = Array.from(e.target.files ?? []);
             setPhotos((prev) => [...prev, ...picked].slice(0, MAX_REVIEW_PHOTOS));
             e.target.value = "";
           }}
         />
-      </label>
+        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+          <button
+            type="button"
+            onClick={() => {
+              setError(null);
+              clearToast();
+              photoInputRef.current?.click();
+            }}
+            className="rounded-full border border-veda-300 bg-white px-3 py-1.5 font-medium text-veda-900 hover:bg-veda-50"
+          >
+            Choose files
+          </button>
+          {photos.length === 0 ? <span className="text-foreground/60">No file chosen</span> : null}
+          <span className="text-foreground/50">{PHOTO_TYPES_HINT}</span>
+        </div>
+      </div>
       {photos.length > 0 ? (
         <ul className="flex flex-wrap gap-2">
           {photos.map((file, i) => (

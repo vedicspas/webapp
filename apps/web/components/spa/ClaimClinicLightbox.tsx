@@ -7,6 +7,7 @@ import { TurnstileField, useTurnstileSiteKey } from "@/components/TurnstileField
 import { useApi } from "@/lib/useApi";
 import { toast } from "@/stores/toastStore";
 import type { SessionUser } from "@vedic/shared";
+import { CLAIM_FILE_ACCEPT } from "@/lib/photoAccept";
 
 const CLAIM_OPEN_KEY = "veda_open_claim";
 const RELATIONSHIPS = ["Owner", "Manager", "Authorized representative", "Other"] as const;
@@ -754,7 +755,7 @@ export function ClaimClinicLightbox({
                 <input
                   id={docsId}
                   type="file"
-                  accept="application/pdf,image/jpeg,image/png,image/webp"
+                  accept={CLAIM_FILE_ACCEPT}
                   onChange={(e) => setFile(e.target.files?.[0] ?? null)}
                   className="block w-full text-sm file:mr-3 file:rounded-full file:border file:border-veda-300 file:bg-white file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-veda-900 hover:file:bg-veda-50"
                 />

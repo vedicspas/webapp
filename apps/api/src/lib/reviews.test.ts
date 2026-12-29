@@ -157,6 +157,10 @@ describe("photo validation", () => {
 
   it("rejects extension/MIME mismatches and oversize files", () => {
     assert.equal(allowedExtension("photo.jpg", "jpeg"), true);
+    assert.equal(allowedExtension("photo.jpeg", "jpeg"), true);
+    assert.equal(allowedExtension("photo.jfif", "jpeg"), true);
+    assert.equal(allowedExtension("photo.jpe", "jpeg"), true);
+    assert.equal(allowedExtension("photo.JFIF", "jpeg"), true);
     assert.equal(allowedExtension("photo.png", "jpeg"), false);
     const bad = validatePhotoUpload({ filename: "x.png", mimetype: "image/png", buffer: jpeg });
     assert.equal(bad.ok, false);
@@ -168,6 +172,18 @@ describe("photo validation", () => {
     assert.equal(huge.ok, false);
     const ok = validatePhotoUpload({ filename: "stay.jpg", mimetype: "image/jpeg", buffer: jpeg });
     assert.equal(ok.ok, true);
+    const okJfif = validatePhotoUpload({
+      filename: "stay.jfif",
+      mimetype: "image/jfif",
+      buffer: jpeg,
+    });
+    assert.equal(okJfif.ok, true);
+    const okPjpeg = validatePhotoUpload({
+      filename: "stay.jpe",
+      mimetype: "image/pjpeg",
+      buffer: jpeg,
+    });
+    assert.equal(okPjpeg.ok, true);
   });
 });
 

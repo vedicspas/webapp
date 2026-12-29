@@ -16,6 +16,7 @@ import { DateField } from "@/components/DateField";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { VendorEditNav } from "@/components/vendor/VendorEditNav";
 import { isHttpUrl, normalizeHttpUrl, type OnRequestFlag, type StaticMeta } from "@vedic/shared";
+import { PHOTO_ACCEPT_WITH_GIF } from "@/lib/photoAccept";
 
 interface VendorProgramBatch {
   id: number;
@@ -1176,7 +1177,7 @@ export default function VendorSpaEditPage() {
               className={input}
               type="file"
               multiple
-              accept="image/jpeg,image/png,image/webp,image/gif"
+              accept={PHOTO_ACCEPT_WITH_GIF}
               onChange={(e) => queuePhotos(e.target.files)}
             />
             <button

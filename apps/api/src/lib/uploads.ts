@@ -2,15 +2,9 @@ import { mkdir, unlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { config } from "../config.js";
+import { claimFileExt, listingPhotoExt } from "./imageTypes.js";
 
 export const CLAIM_DOC_DIR = join(dirname(config.uploadDir), "claim-docs");
-
-const MIME_TO_EXT: Record<string, string> = {
-  "image/jpeg": ".jpg",
-  "image/png": ".png",
-  "image/webp": ".webp",
-  "image/gif": ".gif",
-};
 
 export function publicPhotoUrl(url: string | null | undefined): string | null {
   if (!url) return null;
@@ -23,7 +17,7 @@ export async function saveSpaPhotoFile(
   buffer: Buffer,
   mimeType: string
 ): Promise<{ relativeUrl: string; absoluteUrl: string }> {
-  const ext = MIME_TO_EXT[mimeType];
+  const ext = listingPhotoExt(mimeType);
   if (!ext) {
     throw Object.assign(new Error("Use a JPEG, PNG, WebP, or GIF image"), { statusCode: 400 });
   }
@@ -40,7 +34,7 @@ export async function saveCityPhotoFile(
   buffer: Buffer,
   mimeType: string
 ): Promise<{ relativeUrl: string; absoluteUrl: string }> {
-  const ext = MIME_TO_EXT[mimeType];
+  const ext = listingPhotoExt(mimeType);
   if (!ext) {
     throw Object.assign(new Error("Use a JPEG, PNG, WebP, or GIF image"), { statusCode: 400 });
   }
@@ -52,20 +46,13 @@ export async function saveCityPhotoFile(
   return { relativeUrl, absoluteUrl: `${config.apiOrigin}${relativeUrl}` };
 }
 
-const CLAIM_MIME_TO_EXT: Record<string, string> = {
-  "application/pdf": ".pdf",
-  "image/jpeg": ".jpg",
-  "image/png": ".png",
-  "image/webp": ".webp",
-};
-
 export async function saveClaimDocument(
   claimId: number,
   buffer: Buffer,
   mimeType: string,
   originalName: string
 ): Promise<{ relativePath: string; fileName: string; mimeType: string }> {
-  const ext = CLAIM_MIME_TO_EXT[mimeType];
+  const ext = claimFileExt(mimeType);
   if (!ext) {
     throw Object.assign(new Error("Use a PDF, JPEG, PNG, or WebP file"), { statusCode: 400 });
   }

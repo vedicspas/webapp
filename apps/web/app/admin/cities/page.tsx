@@ -7,6 +7,7 @@ import { useApi } from "@/lib/useApi";
 import { toast } from "@/stores/toastStore";
 import { useMetaStore } from "@/stores/metaStore";
 import { RemotePhoto } from "@/components/RemotePhoto";
+import { PHOTO_ACCEPT_WITH_GIF } from "@/lib/photoAccept";
 
 interface AdminCity {
   id: number;
@@ -180,7 +181,7 @@ export default function AdminCitiesPage() {
       <input
         ref={photoInput}
         type="file"
-        accept="image/jpeg,image/png,image/webp,image/gif"
+        accept={PHOTO_ACCEPT_WITH_GIF}
         className="hidden"
         onChange={(e) => void onPhoto(e)}
       />

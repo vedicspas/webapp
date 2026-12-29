@@ -1,6 +1,13 @@
 import { MAX_AVATAR_BYTES } from "@vedic/shared";
 
-const ALLOWED = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp"]);
+const ALLOWED = new Set([
+  "image/jpeg",
+  "image/jpg",
+  "image/jfif",
+  "image/pjpeg",
+  "image/png",
+  "image/webp",
+]);
 
 /** Shrink a photo before upload while keeping aspect ratio. Server still square-crops. */
 export async function compressImageForUpload(
@@ -10,7 +17,9 @@ export async function compressImageForUpload(
   const maxEdge = opts?.maxEdge ?? 1600;
   const quality = opts?.quality ?? 0.86;
   const maxBytes = opts?.maxBytes ?? MAX_AVATAR_BYTES;
-  if (file.type && !ALLOWED.has(file.type.toLowerCase())) {
+  const mime = file.type.toLowerCase().split(";")[0].trim();
+  const jpegByName = /\.(jpe?g|jfif|jpe)$/i.test(file.name);
+  if (mime && !ALLOWED.has(mime) && !(jpegByName && mime === "application/octet-stream")) {
     throw new Error("Use a JPEG, PNG, or WebP photo");
   }
   // Compress first so a large camera photo can still be used.

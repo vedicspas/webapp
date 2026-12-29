@@ -36,3 +36,7 @@ export const useToastStore = create<ToastState>((set) => ({
 export function toast(text: string, kind: ToastKind = "success"): void {
   useToastStore.getState().show(text, kind);
 }
+
+export function clearToast(): void {
+  useToastStore.getState().hide();
+}

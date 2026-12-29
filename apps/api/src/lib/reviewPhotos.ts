@@ -7,6 +7,7 @@ import {
   MAX_REVIEW_PHOTO_BYTES,
 } from "@vedic/shared";
 import { config } from "../config.js";
+import { JPEG_EXTENSIONS, JPEG_MIME_TYPES, normalizeMime } from "./imageTypes.js";
 
 export type SniffedImage = "jpeg" | "png" | "webp";
 
@@ -33,14 +34,14 @@ export function sniffImage(buffer: Buffer): SniffedImage | null {
 
 export function allowedExtension(filename: string, kind: SniffedImage): boolean {
   const ext = filename.toLowerCase().replace(/^.*(\.[a-z0-9]+)$/, "$1");
-  if (kind === "jpeg") return ext === ".jpg" || ext === ".jpeg";
+  if (kind === "jpeg") return JPEG_EXTENSIONS.has(ext);
   if (kind === "png") return ext === ".png";
   return ext === ".webp";
 }
 
 export function allowedMime(mime: string, kind: SniffedImage): boolean {
-  const normalized = mime.toLowerCase().split(";")[0].trim();
-  if (kind === "jpeg") return normalized === "image/jpeg" || normalized === "image/jpg";
+  const normalized = normalizeMime(mime);
+  if (kind === "jpeg") return JPEG_MIME_TYPES.has(normalized);
   if (kind === "png") return normalized === "image/png";
   return normalized === "image/webp";
 }
