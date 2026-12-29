@@ -99,7 +99,7 @@ export function UserMenu({ user }: { user: MenuUser }) {
             onClick={() => setOpen(false)}
           >
             <ManageIcon />
-            Manage
+            Admin Dashboard
           </Link>
         ) : (
           <Link

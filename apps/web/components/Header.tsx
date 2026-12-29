@@ -97,7 +97,7 @@ export function Header() {
             <>
               {user.role === "admin" ? (
                 <Link href="/admin" className="rounded px-2 py-2 hover:bg-white/10" onClick={() => setOpen(false)}>
-                  Manage
+                  Admin Dashboard
                 </Link>
               ) : (
                 <Link href={`/profile/${user.username}`} className="rounded px-2 py-2 hover:bg-white/10" onClick={() => setOpen(false)}>
