@@ -17,6 +17,7 @@ import { TreatmentDescription } from "@/components/spa/TreatmentDescription";
 import { SpaLocationLink, SpaLocationPreview, SpaLocationProvider } from "@/components/spa/SpaLocation";
 import { ShareListing } from "@/components/spa/ShareListing";
 import { WriteReviewLink } from "@/components/spa/WriteReviewLink";
+import { ListingReviewsLink } from "@/components/spa/ListingReviewsLink";
 import { ClaimClinicControl, ClaimUiProvider } from "@/components/spa/ClaimClinicLightbox";
 import { UnclaimedListingAside } from "@/components/spa/ExpressInterestCard";
 import { WishlistButton } from "@/components/WishlistButton";
@@ -140,7 +141,10 @@ export default async function SpaPage({ params }: PageProps<"/spas/[slug]">) {
             </div>
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-            <RatingStars rating={spa.ratingAvg} count={spa.ratingCount} size="lg" />
+            <span className="inline-flex flex-wrap items-center gap-x-1.5">
+              <RatingStars rating={spa.ratingAvg} size="lg" />
+              <ListingReviewsLink count={spa.ratingCount} />
+            </span>
             {address ? (
               <span className="inline-flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-foreground/60">
                 <span>{address}</span>

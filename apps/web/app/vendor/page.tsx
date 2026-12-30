@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { RatingStars } from "@/components/RatingStars";
 import { useApi } from "@/lib/useApi";
 import { toast } from "@/stores/toastStore";
 
@@ -24,6 +25,9 @@ interface VendorMe {
     offersOnlineConsultation: boolean;
     consultUniqueViewers: number;
     consultTotalViews: number;
+    ratingAvg: number;
+    ratingCount: number;
+    unansweredReviews: number;
   }[];
 }
 
@@ -214,7 +218,20 @@ export default function VendorDashboardPage() {
                   ) : null}
                 </div>
               </div>
-              <p className="mt-3 text-sm text-foreground/75">
+              <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-foreground/75">
+                {spa.ratingCount > 0 ? (
+                  <RatingStars rating={spa.ratingAvg} count={spa.ratingCount} />
+                ) : (
+                  <span>No public reviews yet</span>
+                )}
+                <span aria-hidden>|</span>
+                <Link href="/vendor/reviews" className="text-veda-700 underline hover:text-veda-900">
+                  {spa.unansweredReviews > 0
+                    ? `Reply to reviews (${spa.unansweredReviews} waiting)`
+                    : "Reply to reviews"}
+                </Link>
+              </p>
+              <p className="mt-2 text-sm text-foreground/75">
                 Bookings - Today - {spa.bookingsToday} | This week - {spa.bookingsThisWeek} |{" "}
                 <Link href={`/vendor/bookings?spaId=${spa.id}`} className="text-veda-700 underline hover:text-veda-900">
                   View all bookings

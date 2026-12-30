@@ -193,6 +193,20 @@ export async function vendorRoutes(app: FastifyInstance): Promise<void> {
         )
       : [];
     const consultBySpa = new Map(consultCounts.map((c) => [c.spa_id, c]));
+    const ratings = spas.length
+      ? await query<{ spa_id: number; avg_rating: number; cnt: number; unanswered: number }>(
+          `SELECT rv.spa_id,
+             ROUND(AVG(rv.rating), 1) AS avg_rating,
+             COUNT(*) AS cnt,
+             SUM(CASE WHEN rr.id IS NULL THEN 1 ELSE 0 END) AS unanswered
+           FROM reviews rv
+           LEFT JOIN review_responses rr ON rr.review_id = rv.id
+           WHERE rv.status = 'published' AND rv.spa_id IN (${spas.map(() => "?").join(",")})
+           GROUP BY rv.spa_id`,
+          spas.map((s) => s.id)
+        )
+      : [];
+    const ratingBySpa = new Map(ratings.map((r) => [r.spa_id, r]));
 
     return {
       id: vendor.id,
@@ -214,6 +228,9 @@ export async function vendorRoutes(app: FastifyInstance): Promise<void> {
         offersOnlineConsultation: Boolean(s.offers_online_consultation),
         consultUniqueViewers: Number(consultBySpa.get(s.id)?.uniqueViewers ?? 0),
         consultTotalViews: Number(consultBySpa.get(s.id)?.totalViews ?? 0),
+        ratingAvg: Number(ratingBySpa.get(s.id)?.avg_rating ?? 0),
+        ratingCount: Number(ratingBySpa.get(s.id)?.cnt ?? 0),
+        unansweredReviews: Number(ratingBySpa.get(s.id)?.unanswered ?? 0),
       })),
     };
   });
@@ -1104,12 +1121,11 @@ export async function vendorRoutes(app: FastifyInstance): Promise<void> {
          u.id AS user_id, u.username, u.name AS user_name, u.avatar_url, u.bio AS user_bio,
          u.created_at AS user_created_at,
          rr.id AS response_id, rr.body AS response_body, rr.created_at AS response_created_at,
-         ru.name AS responder_name, s.name AS spa_name
+         s.name AS responder_name, s.name AS spa_name
        FROM reviews rv
        JOIN spas s ON s.id = rv.spa_id
        JOIN users u ON u.id = rv.user_id
        LEFT JOIN review_responses rr ON rr.review_id = rv.id
-       LEFT JOIN users ru ON ru.id = rr.user_id
        WHERE s.vendor_id = ? AND rv.status = 'published' ORDER BY rv.created_at DESC LIMIT 100`,
       [vendor.id]
     );

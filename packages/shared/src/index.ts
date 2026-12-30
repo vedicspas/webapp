@@ -312,6 +312,7 @@ export interface ReviewListResponse {
   pageSize: number;
   total: number;
   summary: ReviewSummary;
+  canRespond?: boolean;
 }
 
 export interface ReviewResponse {

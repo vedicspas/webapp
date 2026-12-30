@@ -256,14 +256,13 @@ export async function notifyReplyOnReview(reviewId: number, replyAuthorId: numbe
       [reviewId]
     );
     if (!row || row.author_id === replyAuthorId) return;
-    const responder = await userById(replyAuthorId);
     await sendTransactional({
       type: "reply_notice",
       to: row.email,
       subject: "You have a new reply on AyurvedaAdvisor.com",
       firstName: firstName(row.name, row.email),
       paragraphs: [
-        `${responder?.name ?? "Someone"} replied to your review on the listing for ${row.spa_name}.`,
+        `${row.spa_name} replied to your review.`,
       ],
       actionLabel: "View Reply",
       actionUrl: siteUrl(`/spas/${row.slug}`),

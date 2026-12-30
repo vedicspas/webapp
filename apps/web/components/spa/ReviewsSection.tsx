@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import type { Review, ReviewAspectId, ReviewListResponse, ReviewPhoto, ReviewSummary } from "@vedic/shared";
@@ -23,9 +22,11 @@ import { ReviewAuthLightbox } from "@/components/spa/ReviewAuthLightbox";
 import { easeScrollTo } from "@/lib/smoothScroll";
 import { clearToast, toast } from "@/stores/toastStore";
 import { useReviewFormStore } from "@/stores/reviewFormStore";
+import { RemotePhoto } from "@/components/RemotePhoto";
 import { PHOTO_ACCEPT, PHOTO_TYPES_HINT } from "@/lib/photoAccept";
 import { PhotoLightbox } from "@/components/spa/PhotoLightbox";
 import { ReviewPhotoFlag } from "@/components/spa/ReviewPhotoFlag";
+import { useApi } from "@/lib/useApi";
 import { useListingPhotoModeration } from "@/stores/listingPhotoModerationStore";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4100";
@@ -473,16 +474,21 @@ function ReviewPhotos({
   }));
   return (
     <>
-      <div className="mt-3 flex gap-2 overflow-x-auto">
+      <div className="mt-3 flex gap-2 overflow-x-auto overflow-y-hidden">
         {visible.map((photo) => (
-          <div key={photo.id} className="relative h-24 w-32 shrink-0">
+          <div key={photo.id} className="relative h-24 w-32 shrink-0 overflow-hidden rounded-lg">
             <button
               type="button"
               className="relative h-full w-full cursor-zoom-in overflow-hidden rounded-lg"
               aria-label={photo.alt || "Open photo"}
               onClick={() => setCurrentKey(`r-${photo.id}`)}
             >
-              <Image src={photo.url} alt={photo.alt || ""} fill className="object-cover" sizes="128px" />
+              <RemotePhoto
+                src={photo.url}
+                alt={photo.alt || ""}
+                className="h-full w-full object-cover"
+                loading="lazy"
+              />
             </button>
             <ReviewPhotoFlag slug={slug} photoId={photo.id} />
           </div>
@@ -502,8 +508,41 @@ function ReviewPhotos({
   );
 }
 
-function ReviewCard({ review, slug }: { review: Review; slug: string }) {
+function ReviewCard({
+  review,
+  slug,
+  canRespond,
+  onResponded,
+}: {
+  review: Review;
+  slug: string;
+  canRespond: boolean;
+  onResponded: (next: Review) => void;
+}) {
+  const { call } = useApi();
   const visit = monthLabel(review.visitedOn);
+  const [replyOpen, setReplyOpen] = useState(false);
+  const [replyText, setReplyText] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function postReply() {
+    setBusy(true);
+    try {
+      const updated = await call<Review>(`/reviews/${review.id}/response`, {
+        method: "POST",
+        body: { body: replyText.trim() },
+      });
+      setReplyOpen(false);
+      setReplyText("");
+      onResponded(updated);
+      toast("Response posted.");
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Could not post response", "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <article className="rounded-2xl border border-veda-100 bg-white p-4">
       <div className="flex items-center gap-3">
@@ -558,6 +597,44 @@ function ReviewCard({ review, slug }: { review: Review; slug: string }) {
           </p>
           <p className="mt-1 text-sm text-foreground/80">{review.response.body}</p>
         </div>
+      ) : canRespond && replyOpen ? (
+        <div className="mt-3 space-y-2">
+          <textarea
+            value={replyText}
+            onChange={(e) => setReplyText(e.target.value)}
+            rows={3}
+            placeholder="Thank the guest, address concerns…"
+            className="w-full rounded-lg border border-veda-200 px-3 py-2 text-sm"
+          />
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => void postReply()}
+              disabled={busy || replyText.trim().length < 3}
+              className="rounded-full bg-veda-700 px-4 py-1.5 text-sm text-white hover:bg-veda-600 disabled:opacity-50"
+            >
+              Post response
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setReplyOpen(false);
+                setReplyText("");
+              }}
+              className="rounded-full px-3 py-1.5 text-sm text-foreground/60 hover:bg-veda-50"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      ) : canRespond ? (
+        <button
+          type="button"
+          onClick={() => setReplyOpen(true)}
+          className="mt-3 rounded-full border border-veda-300 px-4 py-1.5 text-sm hover:bg-veda-50"
+        >
+          Respond
+        </button>
       ) : null}
     </article>
   );
@@ -580,7 +657,34 @@ export function ReviewsSection({ slug, initial }: { slug: string; initial: Revie
   const [summary, setSummary] = useState(initial.summary ?? EMPTY_SUMMARY);
   const [page, setPage] = useState(1);
   const [showForm, setShowForm] = useState(false);
+  const [canRespondFromApi, setCanRespondFromApi] = useState(false);
   const openNonce = useReviewFormStore((s) => s.openNonce);
+  const gallerySlug = useListingPhotoModeration((s) => s.slug);
+  const galleryCanRespond = useListingPhotoModeration((s) => s.canFlag || s.canModerate);
+  const canRespond =
+    canRespondFromApi || (gallerySlug === slug && galleryCanRespond);
+
+  useEffect(() => {
+    const token = session?.apiToken;
+    if (!token) {
+      setCanRespondFromApi(false);
+      return;
+    }
+    let cancelled = false;
+    fetch(`${API_URL}/spas/${slug}/reviews?page=1`, {
+      headers: { authorization: `Bearer ${token}` },
+    })
+      .then((res) => res.json())
+      .then((data: ReviewListResponse) => {
+        if (!cancelled) setCanRespondFromApi(Boolean(data.canRespond));
+      })
+      .catch(() => {
+        if (!cancelled) setCanRespondFromApi(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [session?.apiToken, slug]);
 
   useEffect(() => {
     if (openNonce === 0) return;
@@ -728,7 +832,15 @@ export function ReviewsSection({ slug, initial }: { slug: string; initial: Revie
 
       <div className="mt-4 space-y-4">
         {reviews.map((review) => (
-          <ReviewCard key={review.id} review={review} slug={slug} />
+          <ReviewCard
+            key={review.id}
+            review={review}
+            slug={slug}
+            canRespond={canRespond}
+            onResponded={(next) => {
+              setReviews((prev) => prev.map((r) => (r.id === next.id ? next : r)));
+            }}
+          />
         ))}
       </div>
 

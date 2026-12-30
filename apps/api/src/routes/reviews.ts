@@ -20,6 +20,7 @@ import {
 import { summarizeReviews, type ReviewStatRow } from "../lib/reviewStats.js";
 import { saveReviewPhotos, safeReviewPhotoName } from "../lib/reviewPhotos.js";
 import { publicPhotoUrl } from "../lib/uploads.js";
+import { listingPhotoPermissions } from "../lib/listingPhotos.js";
 import { notifyReplyOnReview, notifyReviewReceived } from "../lib/notify.js";
 
 interface ReviewRow {
@@ -61,11 +62,11 @@ const REVIEW_SELECT = `
     u.id AS user_id, u.username, u.name AS user_name, u.avatar_url, u.bio AS user_bio,
     u.created_at AS user_created_at,
     rr.id AS response_id, rr.body AS response_body, rr.created_at AS response_created_at,
-    ru.name AS responder_name
+    s.name AS responder_name
   FROM reviews rv
   JOIN users u ON u.id = rv.user_id
+  JOIN spas s ON s.id = rv.spa_id
   LEFT JOIN review_responses rr ON rr.review_id = rv.id
-  LEFT JOIN users ru ON ru.id = rr.user_id
 `;
 
 function numOrNull(value: number | string | null | undefined): number | null {
@@ -101,7 +102,12 @@ export async function photosByReview(reviewIds: number[]): Promise<Map<number, R
   );
   for (const row of rows) {
     const list = map.get(row.review_id) ?? [];
-    list.push({ id: row.id, url: row.url, alt: row.alt, sortOrder: row.sort_order });
+    list.push({
+      id: row.id,
+      url: publicPhotoUrl(row.url) ?? row.url,
+      alt: row.alt,
+      sortOrder: row.sort_order,
+    });
     map.set(row.review_id, list);
   }
   return map;
@@ -132,7 +138,7 @@ export function toReview(row: ReviewRow, photos: ReviewPhoto[] = []): Review {
           id: row.response_id,
           body: row.response_body!,
           createdAt: new Date(row.response_created_at!).toISOString(),
-          responderName: row.responder_name ?? "Management",
+          responderName: row.responder_name ?? "the clinic",
         }
       : null,
   };
@@ -227,12 +233,14 @@ export async function reviewRoutes(app: FastifyInstance): Promise<void> {
       summaryForSpa(spa.id),
     ]);
     const photos = await photosByReview(rows.map((r) => r.id));
+    const perms = await listingPhotoPermissions(spa.id, request.user ?? null);
     const body: ReviewListResponse = {
       items: rows.map((r) => toReview(r, photos.get(r.id) ?? [])),
       page,
       pageSize,
       total: Number(count?.total ?? 0),
       summary,
+      canRespond: perms.canFlag || perms.canModerate,
     };
     return body;
   });
