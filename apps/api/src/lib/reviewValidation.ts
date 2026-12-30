@@ -47,7 +47,13 @@ export const createReviewSchema = z.object({
 
 export type CreateReviewInput = z.infer<typeof createReviewSchema>;
 
-export function visitedOnFrom(input: CreateReviewInput): string | null {
+export const updateReviewSchema = createReviewSchema.omit({ confirmedGenuine: true }).extend({
+  keepPhotoIds: z.array(z.number().int().positive()).optional(),
+});
+
+export type UpdateReviewInput = z.infer<typeof updateReviewSchema>;
+
+export function visitedOnFrom(input: CreateReviewInput | UpdateReviewInput): string | null {
   if (input.visitedYear == null || input.visitedMonth == null) {
     if (input.visitedYear != null || input.visitedMonth != null) {
       throw Object.assign(new Error("Visit month and year are both required when provided"), {
@@ -60,7 +66,7 @@ export function visitedOnFrom(input: CreateReviewInput): string | null {
   return `${input.visitedYear}-${month}-01`;
 }
 
-export function aspectValues(input: CreateReviewInput): Record<ReviewAspectId, number | null> {
+export function aspectValues(input: CreateReviewInput | UpdateReviewInput): Record<ReviewAspectId, number | null> {
   const base = emptyAspectScores();
   if (!input.aspects) return base;
   for (const aspect of REVIEW_ASPECTS) {
@@ -81,4 +87,8 @@ export function assertCanModerate(user: { role: string } | null): void {
 
 export function parseCreateReviewJson(raw: unknown): CreateReviewInput {
   return createReviewSchema.parse(raw);
+}
+
+export function parseUpdateReviewJson(raw: unknown): UpdateReviewInput {
+  return updateReviewSchema.parse(raw);
 }

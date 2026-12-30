@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
-import type { VendorStatus } from "@vedic/shared";
+import type { ReviewPhoto, VendorStatus } from "@vedic/shared";
 import { useApi } from "@/lib/useApi";
 import { money, shortDate } from "@/lib/format";
 import { RatingStars } from "@/components/RatingStars";
@@ -20,6 +20,7 @@ import {
   type AdminSpa,
 } from "@/components/admin/AdminClinicRow";
 import { useBodyScrollLock } from "@/lib/useBodyScrollLock";
+import { ReviewPhotos } from "@/components/spa/ReviewPhotos";
 
 interface Stats {
   users: number;
@@ -66,6 +67,7 @@ interface AdminReview {
   spaName: string;
   spaSlug: string;
   clinicCode: string;
+  photos: ReviewPhoto[];
 }
 
 interface AdminBooking {
@@ -830,6 +832,15 @@ export default function AdminPage() {
                 </div>
                 <p className="mt-1 font-medium text-veda-900">{r.title}</p>
                 <p className="mt-1 text-sm text-foreground/80">{r.body}</p>
+                {r.photos?.length ? (
+                  <ReviewPhotos
+                    slug={r.spaSlug}
+                    photos={r.photos}
+                    authorName={r.authorName}
+                    canFlag
+                    canModerate
+                  />
+                ) : null}
                 <p className="mt-1 text-xs text-foreground/50">
                   {r.status === "hidden" ? (
                     <span className="mr-2 rounded-full bg-red-100 px-2 py-0.5 text-red-700">hidden</span>

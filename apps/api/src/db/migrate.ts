@@ -693,6 +693,15 @@ async function applyPatches(conn: mysql.Connection): Promise<void> {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`
   );
 
+  await run(conn, "ALTER TABLE reviews ADD COLUMN IF NOT EXISTS edited_at DATETIME NULL");
+  await run(conn, "ALTER TABLE review_responses ADD COLUMN IF NOT EXISTS updated_at DATETIME NULL");
+  await conn.query("UPDATE review_responses SET updated_at = created_at WHERE updated_at IS NULL");
+  await run(
+    conn,
+    `ALTER TABLE review_responses
+     MODIFY updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP`
+  );
+
   console.log("Schema patches applied.");
 }
 

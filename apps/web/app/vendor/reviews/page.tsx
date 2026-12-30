@@ -7,8 +7,9 @@ import { useApi } from "@/lib/useApi";
 import { RatingStars } from "@/components/RatingStars";
 import { shortDate } from "@/lib/format";
 import { toast } from "@/stores/toastStore";
+import { ReviewPhotos } from "@/components/spa/ReviewPhotos";
 
-type VendorReview = Review & { spaName: string };
+type VendorReview = Review & { spaName: string; spaSlug: string };
 
 export default function VendorReviewsPage() {
   const { call, token, authStatus } = useApi();
@@ -31,7 +32,7 @@ export default function VendorReviewsPage() {
       await call(`/reviews/${reviewId}/response`, { method: "POST", body: { body: replyText } });
       setReplyFor(null);
       setReplyText("");
-      toast("Response saved.");
+      toast(reviews?.find((r) => r.id === reviewId)?.response ? "Response updated." : "Response saved.");
       load();
     } catch (err) {
       toast(err instanceof Error ? err.message : "Could not post response", "error");
@@ -71,11 +72,38 @@ export default function VendorReviewsPage() {
               <h3 className="mt-1 font-medium text-veda-900">{review.title}</h3>
               <p className="mt-1 text-sm text-foreground/80">{review.body}</p>
               <p className="mt-1 text-xs text-foreground/50">by {review.user.name}</p>
+              {review.photos.length > 0 ? (
+                <ReviewPhotos
+                  slug={review.spaSlug}
+                  photos={review.photos}
+                  authorName={review.user.name}
+                  canFlag
+                  canModerate={false}
+                />
+              ) : null}
 
-              {review.response ? (
+              {review.response && replyFor !== review.id ? (
                 <div className="mt-3 rounded-xl bg-turmeric-50 p-3 text-sm">
                   <p className="text-xs font-semibold text-turmeric-800">Your response</p>
                   <p className="mt-1">{review.response.body}</p>
+                  {review.response.updatedAt &&
+                  new Date(review.response.updatedAt).getTime() -
+                    new Date(review.response.createdAt).getTime() >
+                    2000 ? (
+                    <p className="mt-1 text-xs text-foreground/50">
+                      Edited on {shortDate(review.response.updatedAt)}
+                    </p>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setReplyText(review.response?.body ?? "");
+                      setReplyFor(review.id);
+                    }}
+                    className="mt-2 rounded-full border border-veda-300 px-3 py-1 text-xs hover:bg-veda-50"
+                  >
+                    Edit response
+                  </button>
                 </div>
               ) : replyFor === review.id ? (
                 <div className="mt-3 space-y-2">
@@ -86,16 +114,30 @@ export default function VendorReviewsPage() {
                     placeholder="Thank the guest, address concerns..."
                     className="w-full rounded-lg border border-veda-200 px-3 py-2 text-sm"
                   />
-                  <button
-                    onClick={() => reply(review.id)}
-                    disabled={busy || replyText.length < 3}
-                    className="rounded-full bg-veda-700 px-4 py-1.5 text-sm text-white hover:bg-veda-600 disabled:opacity-50"
-                  >
-                    Post response
-                  </button>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => reply(review.id)}
+                      disabled={busy || replyText.length < 3}
+                      className="rounded-full bg-veda-700 px-4 py-1.5 text-sm text-white hover:bg-veda-600 disabled:opacity-50"
+                    >
+                      {review.response ? "Save response" : "Post response"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setReplyFor(null);
+                        setReplyText("");
+                      }}
+                      className="rounded-full px-3 py-1.5 text-sm text-foreground/60 hover:bg-veda-50"
+                    >
+                      Cancel
+                    </button>
+                  </div>
                 </div>
               ) : (
                 <button
+                  type="button"
                   onClick={() => setReplyFor(review.id)}
                   className="mt-3 rounded-full border border-veda-300 px-4 py-1.5 text-sm hover:bg-veda-50"
                 >

@@ -215,6 +215,7 @@ export async function loadListingPhotoCounts(spaId: number): Promise<ListingPhot
 export async function flagReviewPhoto(opts: {
   photoId: number;
   userId: number;
+  role?: string;
 }): Promise<{ ok: true } | { error: string; status: number }> {
   const row = await queryOne<{ spa_id: number; hidden_at: Date | string | null; vendor_user_id: number | null }>(
     `SELECT s.id AS spa_id, rp.hidden_at, v.user_id AS vendor_user_id
@@ -227,7 +228,8 @@ export async function flagReviewPhoto(opts: {
   );
   if (!row) return { error: "Photo not found", status: 404 };
   if (row.hidden_at) return { error: "This photo is no longer shown", status: 404 };
-  if (Number(row.vendor_user_id) !== Number(opts.userId)) {
+  const isOwner = Number(row.vendor_user_id) === Number(opts.userId);
+  if (!isOwner && opts.role !== "admin") {
     return { error: "Only the clinic owner can flag this photo", status: 403 };
   }
   const open = await queryOne<{ id: number }>(

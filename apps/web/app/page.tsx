@@ -6,8 +6,9 @@ import { HomeSearchBar } from "@/components/HomeSearchBar";
 import { HomeDestinationTiles } from "@/components/home/HomeDestinationTiles";
 // Revert Popular destinations to chips: swap HomeDestinationTiles for HomeDestinationChips.
 
-// Fully prerendered at build time, refreshed in the background every 5 minutes.
-export const revalidate = 300;
+// Rating counts must match the listing; do not serve a build-time or ISR snapshot.
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 export default async function HomePage() {
   const meta = await getMetaSafe();

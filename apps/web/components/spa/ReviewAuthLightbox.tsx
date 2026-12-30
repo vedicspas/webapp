@@ -13,14 +13,14 @@ export function ReviewAuthLightbox({
   onAuthenticated,
   onBeforeGoogle,
   title = "Please login / sign up to submit your review",
-  description = "Your review stays on this page and will be posted as soon as you continue. New accounts join as a Visitor.",
+  description = "Your review and photos stay with this listing and will be posted as soon as you continue. New accounts join as a Visitor.",
   loginSubmitLabel = "Sign in and post review",
   signupSubmitLabel = "Create account and post review",
 }: {
   open: boolean;
   onClose: () => void;
   onAuthenticated: (session?: { apiToken?: string } | null) => void | Promise<void>;
-  onBeforeGoogle?: () => void;
+  onBeforeGoogle?: () => void | Promise<void>;
   title?: string;
   description?: string;
   loginSubmitLabel?: string;
@@ -126,9 +126,17 @@ export function ReviewAuthLightbox({
     }
   }
 
-  function googleContinue() {
+  async function googleContinue() {
+    setBusy(true);
+    setError(null);
+    try {
+      await onBeforeGoogle?.();
+    } catch {
+      setBusy(false);
+      setError("Could not keep your review photos for Google sign-in. Please sign in with email instead.");
+      return;
+    }
     setSignupIntent("visitor");
-    onBeforeGoogle?.();
     const next = `${window.location.pathname}${window.location.search}`;
     void signIn("google", { callbackUrl: `/auth/continue?next=${encodeURIComponent(next)}` });
   }

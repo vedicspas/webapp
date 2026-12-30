@@ -10,21 +10,33 @@ export function ReviewPhotoFlag({
   slug,
   photoId,
   variant = "overlay",
+  canFlag: canFlagProp,
+  canModerate: canModerateProp,
+  flagged: flaggedProp,
 }: {
   slug: string;
   photoId: number;
   variant?: "overlay" | "inline";
+  canFlag?: boolean;
+  canModerate?: boolean;
+  flagged?: boolean;
 }) {
   const { call } = useApi();
-  const canFlag = useListingPhotoModeration((s) => s.canFlag);
-  const canModerate = useListingPhotoModeration((s) => s.canModerate);
-  const flagged = useListingPhotoModeration((s) => s.flaggedPhotoIds.includes(photoId));
+  const storeCanFlag = useListingPhotoModeration((s) => s.canFlag);
+  const storeCanModerate = useListingPhotoModeration((s) => s.canModerate);
+  const storeFlagged = useListingPhotoModeration((s) => s.flaggedPhotoIds.includes(photoId));
   const hidden = useListingPhotoModeration((s) => s.hiddenPhotoIds.includes(photoId));
   const markFlagged = useListingPhotoModeration((s) => s.markFlagged);
   const markHidden = useListingPhotoModeration((s) => s.markHidden);
   const [busy, setBusy] = useState(false);
+  const [localFlagged, setLocalFlagged] = useState(false);
+  const [localHidden, setLocalHidden] = useState(false);
 
-  if (hidden || (!canFlag && !canModerate)) return null;
+  const canFlag = canFlagProp ?? storeCanFlag;
+  const canModerate = canModerateProp ?? storeCanModerate;
+  const flagged = localFlagged || (flaggedProp ?? storeFlagged);
+
+  if (hidden || localHidden || (!canFlag && !canModerate)) return null;
 
   async function flag() {
     if (!window.confirm("Flag this photo as inappropriate? An admin will review it. The photo stays visible until then.")) {
@@ -34,6 +46,7 @@ export function ReviewPhotoFlag({
     try {
       await call(`/spas/${slug}/review-photos/${photoId}/flag`, { method: "POST" });
       markFlagged(photoId);
+      setLocalFlagged(true);
       toast("Photo flagged for admin review.");
     } catch (err) {
       toast(err instanceof Error ? err.message : "Could not flag photo", "error");
@@ -50,6 +63,7 @@ export function ReviewPhotoFlag({
     try {
       await call(`/admin/review-photos/${photoId}/hide`, { method: "POST" });
       markHidden(photoId);
+      setLocalHidden(true);
       toast("Photo taken down.");
     } catch (err) {
       toast(err instanceof Error ? err.message : "Could not take down photo", "error");

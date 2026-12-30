@@ -281,6 +281,7 @@ export interface ReviewPhoto {
   url: string;
   alt: string;
   sortOrder: number;
+  flagged?: boolean;
 }
 
 export interface Review {
@@ -294,6 +295,7 @@ export interface Review {
   aspects: Record<ReviewAspectId, number | null>;
   photos: ReviewPhoto[];
   createdAt: string;
+  editedAt: string | null;
   user: PublicUser;
   response: ReviewResponse | null;
 }
@@ -319,6 +321,7 @@ export interface ReviewResponse {
   id: number;
   body: string;
   createdAt: string;
+  updatedAt: string | null;
   responderName: string;
 }
 

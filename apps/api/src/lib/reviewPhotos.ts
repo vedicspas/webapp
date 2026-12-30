@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import sharp from "sharp";
@@ -71,12 +71,6 @@ export function validatePhotoUpload(opts: {
   }
   const kind = sniffImage(opts.buffer);
   if (!kind) return { ok: false, error: "Photos must be JPEG, PNG, or WebP" };
-  if (!allowedExtension(opts.filename, kind)) {
-    return { ok: false, error: "Photo extension does not match the file contents" };
-  }
-  if (opts.mimetype && !allowedMime(opts.mimetype, kind)) {
-    return { ok: false, error: "Photo type does not match the file contents" };
-  }
   return { ok: true };
 }
 
@@ -112,4 +106,20 @@ export function safeReviewPhotoName(name: string): string | null {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.webp$/i.test(name)
     ? name
     : null;
+}
+
+export async function deleteReviewPhotoFile(url: string): Promise<void> {
+  let name: string | null = null;
+  try {
+    const path = url.startsWith("http") ? new URL(url).pathname : url;
+    name = safeReviewPhotoName(path.split("/").pop() ?? "");
+  } catch {
+    return;
+  }
+  if (!name) return;
+  try {
+    await unlink(join(config.reviewUploadDir, name));
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
+  }
 }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { VALID_RATINGS, distributionBucket, isValidRating, ratingLabel } from "@vedic/shared";
-import { parseCreateReviewJson, assertCanModerate } from "./reviewValidation.js";
+import { parseCreateReviewJson, parseUpdateReviewJson, assertCanModerate } from "./reviewValidation.js";
 import { summarizeReviews } from "./reviewStats.js";
 import { sniffImage, validatePhotoUpload, allowedExtension } from "./reviewPhotos.js";
 
@@ -82,6 +82,15 @@ describe("create review schema", () => {
   });
 });
 
+describe("update review schema", () => {
+  it("does not require genuineness confirmation", () => {
+    const { confirmedGenuine: _ignored, ...rest } = validPayload();
+    const parsed = parseUpdateReviewJson({ ...rest, keepPhotoIds: [12, 15] });
+    assert.equal(parsed.rating, 2.5);
+    assert.deepEqual(parsed.keepPhotoIds, [12, 15]);
+  });
+});
+
 describe("review summary math", () => {
   it("averages overall including 2.5 and ignores null categories", () => {
     const summary = summarizeReviews([
@@ -155,15 +164,13 @@ describe("photo validation", () => {
     assert.equal(sniffImage(Buffer.from("not-an-image")), null);
   });
 
-  it("rejects extension/MIME mismatches and oversize files", () => {
+  it("rejects oversize files and accepts sniffed images even when the name or MIME disagrees", () => {
     assert.equal(allowedExtension("photo.jpg", "jpeg"), true);
     assert.equal(allowedExtension("photo.jpeg", "jpeg"), true);
     assert.equal(allowedExtension("photo.jfif", "jpeg"), true);
     assert.equal(allowedExtension("photo.jpe", "jpeg"), true);
     assert.equal(allowedExtension("photo.JFIF", "jpeg"), true);
     assert.equal(allowedExtension("photo.png", "jpeg"), false);
-    const bad = validatePhotoUpload({ filename: "x.png", mimetype: "image/png", buffer: jpeg });
-    assert.equal(bad.ok, false);
     const huge = validatePhotoUpload({
       filename: "x.jpg",
       mimetype: "image/jpeg",
@@ -184,6 +191,24 @@ describe("photo validation", () => {
       buffer: jpeg,
     });
     assert.equal(okPjpeg.ok, true);
+    const unnamed = validatePhotoUpload({
+      filename: "blob",
+      mimetype: "application/octet-stream",
+      buffer: jpeg,
+    });
+    assert.equal(unnamed.ok, true);
+    const webpNamedJpg = validatePhotoUpload({
+      filename: "photo.jpg",
+      mimetype: "image/jpeg",
+      buffer: webp,
+    });
+    assert.equal(webpNamedJpg.ok, true);
+    const jpegNamedPng = validatePhotoUpload({
+      filename: "x.png",
+      mimetype: "image/png",
+      buffer: jpeg,
+    });
+    assert.equal(jpegNamedPng.ok, true);
   });
 });
 

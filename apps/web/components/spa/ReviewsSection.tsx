@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import type { Review, ReviewAspectId, ReviewListResponse, ReviewPhoto, ReviewSummary } from "@vedic/shared";
 import {
@@ -24,12 +25,21 @@ import { clearToast, toast } from "@/stores/toastStore";
 import { useReviewFormStore } from "@/stores/reviewFormStore";
 import { RemotePhoto } from "@/components/RemotePhoto";
 import { PHOTO_ACCEPT, PHOTO_TYPES_HINT } from "@/lib/photoAccept";
-import { PhotoLightbox } from "@/components/spa/PhotoLightbox";
-import { ReviewPhotoFlag } from "@/components/spa/ReviewPhotoFlag";
+import { fileWithCanonicalName, validatePickedPhoto } from "@/lib/photoValidate";
+import { ReviewPhotos } from "@/components/spa/ReviewPhotos";
 import { useApi } from "@/lib/useApi";
 import { useListingPhotoModeration } from "@/stores/listingPhotoModerationStore";
+import { clearPendingReview, loadPendingReview, savePendingReview } from "@/lib/pendingReview";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4100";
+
+async function bustPublicReviewCache(slug: string) {
+  await fetch("/api/revalidate", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ slug }),
+  }).catch(() => undefined);
+}
 
 function pendingReviewKey(slug: string) {
   return `vedic-pending-review:${slug}`;
@@ -69,14 +79,32 @@ function Distribution({ summary }: { summary: ReviewSummary }) {
   );
 }
 
+function visitParts(visitedOn: string | null): { month: string; year: string } {
+  if (!visitedOn) return { month: "", year: "" };
+  const [year, month] = visitedOn.split("-");
+  return { month: String(Number(month)), year };
+}
+
+type ReviewDraftSeed = { payload: Record<string, unknown>; files: File[] };
+
+function draftVisit(payload: Record<string, unknown>): { month: string; year: string } {
+  const month = payload.visitedMonth != null ? String(payload.visitedMonth) : "";
+  const year = payload.visitedYear != null ? String(payload.visitedYear) : "";
+  return { month, year };
+}
+
 function ReviewForm({
   slug,
   onCreated,
   onCancel,
+  initial,
+  seed,
 }: {
   slug: string;
   onCreated: (review: Review) => void;
   onCancel: () => void;
+  initial?: Review;
+  seed?: ReviewDraftSeed | null;
 }) {
   const { data: session, update } = useSession();
   const overallId = useId();
@@ -85,18 +113,33 @@ function ReviewForm({
   const pendingBody = useRef<FormData | null>(null);
   const pendingPayload = useRef<unknown>(null);
   const [authOpen, setAuthOpen] = useState(false);
-  const [rating, setRating] = useState<number | null>(null);
-  const [aspects, setAspects] = useState(emptyAspectScores());
-  const [na, setNa] = useState<Record<ReviewAspectId, boolean>>(
-    () => Object.fromEntries(REVIEW_ASPECTS.map((a) => [a.id, false])) as Record<ReviewAspectId, boolean>
+  const editing = Boolean(initial);
+  const seedPayload = seed?.payload ?? null;
+  const seedAspects = (seedPayload?.aspects as Record<ReviewAspectId, number | null> | undefined) ?? null;
+  const [rating, setRating] = useState<number | null>(
+    initial?.rating ?? (typeof seedPayload?.rating === "number" ? seedPayload.rating : null)
   );
-  const [title, setTitle] = useState("");
-  const [body, setBody] = useState("");
-  const [recommends, setRecommends] = useState<boolean | null>(null);
-  const [visitedMonth, setVisitedMonth] = useState("");
-  const [visitedYear, setVisitedYear] = useState("");
-  const [genuine, setGenuine] = useState(false);
-  const [photos, setPhotos] = useState<File[]>([]);
+  const [aspects, setAspects] = useState(initial?.aspects ?? seedAspects ?? emptyAspectScores());
+  const [na, setNa] = useState<Record<ReviewAspectId, boolean>>(
+    () =>
+      Object.fromEntries(
+        REVIEW_ASPECTS.map((a) => [
+          a.id,
+          initial ? initial.aspects[a.id] == null : seedAspects ? seedAspects[a.id] == null : false,
+        ])
+      ) as Record<ReviewAspectId, boolean>
+  );
+  const [title, setTitle] = useState(initial?.title ?? (typeof seedPayload?.title === "string" ? seedPayload.title : ""));
+  const [body, setBody] = useState(initial?.body ?? (typeof seedPayload?.body === "string" ? seedPayload.body : ""));
+  const [recommends, setRecommends] = useState<boolean | null>(
+    initial?.recommends ?? (typeof seedPayload?.recommends === "boolean" ? seedPayload.recommends : null)
+  );
+  const initialVisit = seedPayload ? draftVisit(seedPayload) : visitParts(initial?.visitedOn ?? null);
+  const [visitedMonth, setVisitedMonth] = useState(initialVisit.month);
+  const [visitedYear, setVisitedYear] = useState(initialVisit.year);
+  const [genuine, setGenuine] = useState(editing || Boolean(seed));
+  const [keepPhotos, setKeepPhotos] = useState<ReviewPhoto[]>(initial?.photos ?? []);
+  const [photos, setPhotos] = useState<File[]>(seed?.files ?? []);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const yearNow = new Date().getFullYear();
@@ -126,13 +169,18 @@ function ReviewForm({
       setError("Please say whether you would recommend this clinic.");
       return;
     }
-    if (!genuine) {
+    if (!editing && !genuine) {
       setError("Please confirm this is a genuine personal experience.");
       return;
     }
+    if (keepPhotos.length + photos.length > MAX_REVIEW_PHOTOS) {
+      setError(`You can attach at most ${MAX_REVIEW_PHOTOS} photographs.`);
+      return;
+    }
     for (const file of photos) {
-      if (file.size > MAX_REVIEW_PHOTO_BYTES) {
-        setError("Each photo must be 5 MB or smaller.");
+      const photoError = await validatePickedPhoto(file);
+      if (photoError) {
+        setError(photoError);
         return;
       }
     }
@@ -147,6 +195,7 @@ function ReviewForm({
       aspects: Object.fromEntries(
         REVIEW_ASPECTS.map((a) => [a.id, na[a.id] ? null : aspects[a.id]])
       ),
+      ...(editing ? { keepPhotoIds: keepPhotos.map((p) => p.id) } : {}),
     };
     const fd = new FormData();
     fd.append("payload", JSON.stringify(payload));
@@ -169,19 +218,21 @@ function ReviewForm({
   async function postReview(token: string, fd: FormData) {
     setSubmitting(true);
     try {
-      const res = await fetch(`${API_URL}/spas/${slug}/reviews`, {
-        method: "POST",
+      const path = editing ? `/reviews/${initial!.id}` : `/spas/${slug}/reviews`;
+      const res = await fetch(`${API_URL}${path}`, {
+        method: editing ? "PATCH" : "POST",
         headers: { authorization: `Bearer ${token}` },
         body: fd,
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Could not submit review");
+      if (!res.ok) throw new Error(data.error ?? (editing ? "Could not update review" : "Could not submit review"));
       sessionStorage.removeItem(pendingReviewKey(slug));
+      await clearPendingReview(slug).catch(() => undefined);
       pendingBody.current = null;
-      toast("Review posted.");
+      toast(editing ? "Review updated." : "Review posted.");
       onCreated(data as Review);
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Could not submit review";
+      const message = err instanceof Error ? err.message : editing ? "Could not update review" : "Could not submit review";
       setError(message);
       toast(message, "error");
       throw err;
@@ -358,11 +409,34 @@ function ReviewForm({
           multiple
           className="sr-only"
           onChange={(e) => {
-            setError(null);
-            clearToast();
             const picked = Array.from(e.target.files ?? []);
-            setPhotos((prev) => [...prev, ...picked].slice(0, MAX_REVIEW_PHOTOS));
             e.target.value = "";
+            if (picked.length === 0) return;
+            void (async () => {
+              setError(null);
+              clearToast();
+              const accepted: File[] = [];
+              let lastErr: string | null = null;
+              for (const file of picked) {
+                const photoError = await validatePickedPhoto(file);
+                if (photoError) {
+                  lastErr = photoError;
+                  continue;
+                }
+                accepted.push(
+                  await fileWithCanonicalName(file, file.name, file.type, file.lastModified)
+                );
+              }
+              if (lastErr) {
+                setError(lastErr);
+                toast(lastErr, "error");
+              }
+              if (accepted.length > 0) {
+                setPhotos((prev) =>
+                  [...prev, ...accepted].slice(0, Math.max(0, MAX_REVIEW_PHOTOS - keepPhotos.length))
+                );
+              }
+            })();
           }}
         />
         <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
@@ -377,12 +451,30 @@ function ReviewForm({
           >
             Choose files
           </button>
-          {photos.length === 0 ? <span className="text-foreground/60">No file chosen</span> : null}
+          {keepPhotos.length + photos.length === 0 ? (
+            <span className="text-foreground/60">No file chosen</span>
+          ) : null}
           <span className="text-foreground/50">{PHOTO_TYPES_HINT}</span>
         </div>
       </div>
-      {photos.length > 0 ? (
+      {keepPhotos.length + photos.length > 0 ? (
         <ul className="flex flex-wrap gap-2">
+          {keepPhotos.map((photo) => (
+            <li key={`keep-${photo.id}`} className="relative">
+              <RemotePhoto
+                src={photo.url}
+                alt=""
+                className="h-16 w-16 rounded-lg object-cover"
+              />
+              <button
+                type="button"
+                className="absolute -right-1 -top-1 rounded-full bg-white px-1 text-xs shadow"
+                onClick={() => setKeepPhotos((prev) => prev.filter((p) => p.id !== photo.id))}
+              >
+                ×
+              </button>
+            </li>
+          ))}
           {photos.map((file, i) => (
             <li key={`${file.name}-${i}`} className="relative">
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -403,6 +495,7 @@ function ReviewForm({
         </ul>
       ) : null}
 
+      {editing ? null : (
       <label className="flex items-center gap-2 pt-3 text-sm">
         <input
           type="checkbox"
@@ -414,6 +507,7 @@ function ReviewForm({
           I confirm this review is a genuine personal experience. <span className="text-red-600">*</span>
         </span>
       </label>
+      )}
 
       {error ? <p className="text-sm text-red-600">{error}</p> : null}
       <div className="flex gap-2">
@@ -422,7 +516,7 @@ function ReviewForm({
           disabled={submitting}
           className="rounded-full bg-veda-700 px-5 py-2 text-sm font-medium text-white hover:bg-veda-600 disabled:opacity-50"
         >
-          {submitting ? "Posting…" : "Post review"}
+          {submitting ? (editing ? "Saving…" : "Posting…") : editing ? "Save review" : "Post review"}
         </button>
         <button
           type="button"
@@ -437,93 +531,41 @@ function ReviewForm({
       open={authOpen}
       onClose={() => setAuthOpen(false)}
       onAuthenticated={postAfterAuth}
-      onBeforeGoogle={() => {
-        sessionStorage.setItem(
-          pendingReviewKey(slug),
-          JSON.stringify({
-            payload: pendingPayload.current,
-            hadPhotos: photos.length > 0,
-          })
-        );
+      onBeforeGoogle={async () => {
+        const payload = pendingPayload.current;
+        await savePendingReview(slug, payload, photos);
+        sessionStorage.setItem(pendingReviewKey(slug), JSON.stringify({ payload }));
       }}
     />
     </>
   );
 }
 
-function ReviewPhotos({
-  slug,
-  photos,
-  authorName,
-}: {
-  slug: string;
-  photos: ReviewPhoto[];
-  authorName?: string;
-}) {
-  const hiddenPhotoIds = useListingPhotoModeration((s) => s.hiddenPhotoIds);
-  const visible = photos.filter((p) => !hiddenPhotoIds.includes(p.id));
-  const [currentKey, setCurrentKey] = useState<string | null>(null);
-  if (visible.length === 0) return null;
-  const items = visible.map((photo) => ({
-    key: `r-${photo.id}`,
-    url: photo.url,
-    caption: photo.alt || "",
-    subtitle: authorName ? `Patient photo · ${authorName}` : "Patient photo",
-    photoId: photo.id,
-    traveller: true,
-  }));
-  return (
-    <>
-      <div className="mt-3 flex gap-2 overflow-x-auto overflow-y-hidden">
-        {visible.map((photo) => (
-          <div key={photo.id} className="relative h-24 w-32 shrink-0 overflow-hidden rounded-lg">
-            <button
-              type="button"
-              className="relative h-full w-full cursor-zoom-in overflow-hidden rounded-lg"
-              aria-label={photo.alt || "Open photo"}
-              onClick={() => setCurrentKey(`r-${photo.id}`)}
-            >
-              <RemotePhoto
-                src={photo.url}
-                alt={photo.alt || ""}
-                className="h-full w-full object-cover"
-                loading="lazy"
-              />
-            </button>
-            <ReviewPhotoFlag slug={slug} photoId={photo.id} />
-          </div>
-        ))}
-      </div>
-      {currentKey ? (
-        <PhotoLightbox
-          items={items}
-          currentKey={currentKey}
-          onCurrentKey={(key) => setCurrentKey(key)}
-          onClose={() => setCurrentKey(null)}
-          spaName={authorName ? `${authorName}'s photo` : "Review photo"}
-          slug={slug}
-        />
-      ) : null}
-    </>
-  );
+function responseWasEdited(response: Review["response"]): boolean {
+  if (!response?.updatedAt) return false;
+  return new Date(response.updatedAt).getTime() - new Date(response.createdAt).getTime() > 2000;
 }
 
 function ReviewCard({
   review,
   slug,
   canRespond,
-  onResponded,
+  canEdit,
+  onChanged,
 }: {
   review: Review;
   slug: string;
   canRespond: boolean;
-  onResponded: (next: Review) => void;
+  canEdit: boolean;
+  onChanged: (next: Review) => void;
 }) {
   const { call } = useApi();
   const visit = monthLabel(review.visitedOn);
+  const [editing, setEditing] = useState(false);
   const [replyOpen, setReplyOpen] = useState(false);
   const [replyText, setReplyText] = useState("");
   const [busy, setBusy] = useState(false);
+  const editingResponse = Boolean(review.response);
 
   async function postReply() {
     setBusy(true);
@@ -534,8 +576,8 @@ function ReviewCard({
       });
       setReplyOpen(false);
       setReplyText("");
-      onResponded(updated);
-      toast("Response posted.");
+      onChanged(updated);
+      toast(editingResponse ? "Response updated." : "Response posted.");
     } catch (err) {
       toast(err instanceof Error ? err.message : "Could not post response", "error");
     } finally {
@@ -543,19 +585,55 @@ function ReviewCard({
     }
   }
 
+  if (editing) {
+    return (
+      <article className="rounded-2xl border border-veda-100 bg-white p-4">
+        <ReviewForm
+          slug={slug}
+          initial={review}
+          onCancel={() => setEditing(false)}
+          onCreated={(next) => {
+            setEditing(false);
+            onChanged(next);
+          }}
+        />
+        {review.response ? (
+          <div className="mt-3 rounded-xl bg-turmeric-50 p-3">
+            <p className="text-xs font-semibold uppercase tracking-wide text-turmeric-800">
+              Response from {review.response.responderName}
+            </p>
+            <p className="mt-1 text-sm text-foreground/80">{review.response.body}</p>
+          </div>
+        ) : null}
+      </article>
+    );
+  }
+
   return (
     <article className="rounded-2xl border border-veda-100 bg-white p-4">
       <div className="flex items-center gap-3">
         <UserAvatar name={review.user.name} src={review.user.avatarUrl} size={36} />
-        <div>
+        <div className="min-w-0 flex-1">
           <Link
             href={`/profile/${review.user.username}`}
             className="text-sm font-medium text-veda-900 hover:underline"
           >
             {review.user.name}
           </Link>
-          <p className="text-xs text-foreground/50">{shortDate(review.createdAt)}</p>
+          <p className="text-xs text-foreground/50">
+            {shortDate(review.createdAt)}
+            {review.editedAt ? ` · Edited on ${shortDate(review.editedAt)}` : ""}
+          </p>
         </div>
+        {canEdit ? (
+          <button
+            type="button"
+            onClick={() => setEditing(true)}
+            className="shrink-0 rounded-full border border-veda-300 px-3 py-1 text-xs hover:bg-veda-50"
+          >
+            Edit
+          </button>
+        ) : null}
       </div>
       <div className="mt-2">
         <RatingStars rating={review.rating} />
@@ -590,12 +668,29 @@ function ReviewCard({
       {review.photos.length > 0 ? (
         <ReviewPhotos slug={slug} photos={review.photos} authorName={review.user.name} />
       ) : null}
-      {review.response ? (
+      {review.response && !replyOpen ? (
         <div className="mt-3 rounded-xl bg-turmeric-50 p-3">
           <p className="text-xs font-semibold uppercase tracking-wide text-turmeric-800">
             Response from {review.response.responderName}
           </p>
           <p className="mt-1 text-sm text-foreground/80">{review.response.body}</p>
+          {responseWasEdited(review.response) ? (
+            <p className="mt-1 text-xs text-foreground/50">
+              Edited on {shortDate(review.response.updatedAt!)}
+            </p>
+          ) : null}
+          {canRespond ? (
+            <button
+              type="button"
+              onClick={() => {
+                setReplyText(review.response?.body ?? "");
+                setReplyOpen(true);
+              }}
+              className="mt-2 rounded-full border border-veda-300 px-3 py-1 text-xs hover:bg-veda-50"
+            >
+              Edit response
+            </button>
+          ) : null}
         </div>
       ) : canRespond && replyOpen ? (
         <div className="mt-3 space-y-2">
@@ -613,7 +708,7 @@ function ReviewCard({
               disabled={busy || replyText.trim().length < 3}
               className="rounded-full bg-veda-700 px-4 py-1.5 text-sm text-white hover:bg-veda-600 disabled:opacity-50"
             >
-              Post response
+              {editingResponse ? "Save response" : "Post response"}
             </button>
             <button
               type="button"
@@ -650,13 +745,16 @@ const EMPTY_SUMMARY: ReviewSummary = {
 
 export function ReviewsSection({ slug, initial }: { slug: string; initial: ReviewListResponse }) {
   const { data: session } = useSession();
+  const router = useRouter();
   const formRef = useRef<HTMLDivElement>(null);
   const resumeLock = useRef(false);
+  const listFetchGen = useRef(0);
   const [reviews, setReviews] = useState(initial.items);
   const [total, setTotal] = useState(initial.total);
   const [summary, setSummary] = useState(initial.summary ?? EMPTY_SUMMARY);
   const [page, setPage] = useState(1);
   const [showForm, setShowForm] = useState(false);
+  const [draftSeed, setDraftSeed] = useState<ReviewDraftSeed | null>(null);
   const [canRespondFromApi, setCanRespondFromApi] = useState(false);
   const openNonce = useReviewFormStore((s) => s.openNonce);
   const gallerySlug = useListingPhotoModeration((s) => s.slug);
@@ -664,19 +762,46 @@ export function ReviewsSection({ slug, initial }: { slug: string; initial: Revie
   const canRespond =
     canRespondFromApi || (gallerySlug === slug && galleryCanRespond);
 
-  useEffect(() => {
-    const token = session?.apiToken;
-    if (!token) {
-      setCanRespondFromApi(false);
-      return;
+  async function syncFromServer(optimistic?: Review) {
+    listFetchGen.current += 1;
+    const gen = listFetchGen.current;
+    if (optimistic) {
+      setReviews((prev) => {
+        if (prev.some((r) => r.id === optimistic.id)) {
+          return prev.map((r) => (r.id === optimistic.id ? optimistic : r));
+        }
+        return [optimistic, ...prev];
+      });
     }
+    try {
+      const res = await fetch(`${API_URL}/spas/${slug}/reviews?page=1`);
+      const data: ReviewListResponse = await res.json();
+      if (gen === listFetchGen.current && Array.isArray(data?.items)) {
+        setReviews(data.items);
+        setTotal(data.total);
+        if (data.summary) setSummary(data.summary);
+      }
+    } catch {
+      /* keep optimistic list */
+    }
+    await bustPublicReviewCache(slug);
+    router.refresh();
+  }
+
+  useEffect(() => {
     let cancelled = false;
-    fetch(`${API_URL}/spas/${slug}/reviews?page=1`, {
-      headers: { authorization: `Bearer ${token}` },
-    })
+    const gen = listFetchGen.current;
+    const headers: HeadersInit = {};
+    if (session?.apiToken) headers.authorization = `Bearer ${session.apiToken}`;
+    fetch(`${API_URL}/spas/${slug}/reviews?page=1`, { headers })
       .then((res) => res.json())
       .then((data: ReviewListResponse) => {
-        if (!cancelled) setCanRespondFromApi(Boolean(data.canRespond));
+        if (cancelled) return;
+        setCanRespondFromApi(Boolean(data.canRespond));
+        if (gen !== listFetchGen.current || !Array.isArray(data?.items)) return;
+        setReviews(data.items);
+        setTotal(data.total);
+        if (data.summary) setSummary(data.summary);
       })
       .catch(() => {
         if (!cancelled) setCanRespondFromApi(false);
@@ -701,24 +826,42 @@ export function ReviewsSection({ slug, initial }: { slug: string; initial: Revie
 
   useEffect(() => {
     if (!session?.apiToken || resumeLock.current) return;
-    const raw = sessionStorage.getItem(pendingReviewKey(slug));
-    if (!raw) return;
     resumeLock.current = true;
-    let stored: { payload?: unknown; hadPhotos?: boolean };
-    try {
-      stored = JSON.parse(raw) as { payload?: unknown; hadPhotos?: boolean };
-    } catch {
-      sessionStorage.removeItem(pendingReviewKey(slug));
-      return;
-    }
-    if (!stored.payload) {
-      sessionStorage.removeItem(pendingReviewKey(slug));
-      return;
-    }
     void (async () => {
+      const draft = await loadPendingReview(slug).catch(() => null);
+      const raw = sessionStorage.getItem(pendingReviewKey(slug));
+      let stored: { payload?: unknown; attempted?: boolean } = {};
+      if (raw) {
+        try {
+          stored = JSON.parse(raw) as { payload?: unknown; attempted?: boolean };
+        } catch {
+          stored = {};
+        }
+      }
+      const payload = draft?.payload ?? stored.payload;
+      if (!payload || typeof payload !== "object") {
+        resumeLock.current = false;
+        return;
+      }
+      const seed: ReviewDraftSeed = {
+        payload: payload as Record<string, unknown>,
+        files: draft?.files ?? [],
+      };
+
+      function restoreDraft() {
+        setDraftSeed(seed);
+        setShowForm(true);
+      }
+
+      if (stored.attempted) {
+        restoreDraft();
+        return;
+      }
+
       try {
         const fd = new FormData();
-        fd.append("payload", JSON.stringify(stored.payload));
+        fd.append("payload", JSON.stringify(payload));
+        for (const file of seed.files) fd.append("photos", file);
         const res = await fetch(`${API_URL}/spas/${slug}/reviews`, {
           method: "POST",
           headers: { authorization: `Bearer ${session.apiToken}` },
@@ -727,19 +870,17 @@ export function ReviewsSection({ slug, initial }: { slug: string; initial: Revie
         const data = await res.json();
         if (!res.ok) throw new Error(data.error ?? "Could not submit review");
         sessionStorage.removeItem(pendingReviewKey(slug));
-        setReviews((prev) => [data as Review, ...prev]);
-        setTotal((t) => t + 1);
+        await clearPendingReview(slug).catch(() => undefined);
         setShowForm(false);
-        toast(
-          stored.hadPhotos
-            ? "Review posted. Photos were not kept through Google sign-in — you can add them on a follow-up review."
-            : "Review posted."
-        );
-        const refreshed = await fetch(`${API_URL}/spas/${slug}/reviews?page=1`);
-        const list: ReviewListResponse = await refreshed.json();
-        setSummary(list.summary);
+        setDraftSeed(null);
+        toast("Review posted.");
+        await syncFromServer(data as Review);
       } catch (err) {
-        resumeLock.current = false;
+        sessionStorage.setItem(
+          pendingReviewKey(slug),
+          JSON.stringify({ payload, attempted: true })
+        );
+        restoreDraft();
         const message = err instanceof Error ? err.message : "Could not submit review";
         toast(message, "error");
       }
@@ -812,19 +953,19 @@ export function ReviewsSection({ slug, initial }: { slug: string; initial: Revie
       {showForm ? (
         <div ref={formRef} className="scroll-mt-24">
           <ReviewForm
+            key={draftSeed ? "pending-draft" : "new-review"}
             slug={slug}
-            onCancel={() => setShowForm(false)}
-            onCreated={async (review) => {
-              setReviews((prev) => [review, ...prev]);
-              setTotal((t) => t + 1);
+            seed={draftSeed}
+            onCancel={() => {
               setShowForm(false);
-              try {
-                const res = await fetch(`${API_URL}/spas/${slug}/reviews?page=1`);
-                const data: ReviewListResponse = await res.json();
-                setSummary(data.summary);
-              } catch {
-                /* keep optimistic list; summary refreshes on next load */
-              }
+              setDraftSeed(null);
+              sessionStorage.removeItem(pendingReviewKey(slug));
+              void clearPendingReview(slug);
+            }}
+            onCreated={async (review) => {
+              setShowForm(false);
+              setDraftSeed(null);
+              await syncFromServer(review);
             }}
           />
         </div>
@@ -837,8 +978,9 @@ export function ReviewsSection({ slug, initial }: { slug: string; initial: Revie
             review={review}
             slug={slug}
             canRespond={canRespond}
-            onResponded={(next) => {
-              setReviews((prev) => prev.map((r) => (r.id === next.id ? next : r)));
+            canEdit={Number(session?.appUser?.id) === Number(review.user.id)}
+            onChanged={(next) => {
+              void syncFromServer(next);
             }}
           />
         ))}

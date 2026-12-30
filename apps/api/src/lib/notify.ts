@@ -241,6 +241,49 @@ export async function notifyReviewReceived(reviewId: number): Promise<void> {
   });
 }
 
+export async function notifyClinicOfReview(
+  reviewId: number,
+  kind: "created" | "updated"
+): Promise<void> {
+  return sendQuiet(async () => {
+    const row = await queryOne<{
+      owner_email: string;
+      owner_name: string;
+      owner_id: number;
+      author_id: number;
+      author_name: string;
+      spa_name: string;
+      slug: string;
+    }>(
+      `SELECT ou.email AS owner_email, ou.name AS owner_name, ou.id AS owner_id,
+         au.id AS author_id, au.name AS author_name,
+         s.name AS spa_name, s.slug
+       FROM reviews r
+       JOIN users au ON au.id = r.user_id
+       JOIN spas s ON s.id = r.spa_id
+       JOIN vendors v ON v.id = s.vendor_id
+       JOIN users ou ON ou.id = v.user_id
+       WHERE r.id = ?`,
+      [reviewId]
+    );
+    if (!row || row.author_id === row.owner_id) return;
+    await sendTransactional({
+      type: "clinic_review",
+      to: row.owner_email,
+      subject:
+        kind === "created" ? `New review of ${row.spa_name}` : `A review of ${row.spa_name} was updated`,
+      firstName: firstName(row.owner_name, row.owner_email),
+      paragraphs: [
+        kind === "created"
+          ? `${row.author_name} posted a review of ${row.spa_name}.`
+          : `${row.author_name} updated their review of ${row.spa_name}.`,
+      ],
+      actionLabel: "View Review",
+      actionUrl: siteUrl(`/spas/${row.slug}`),
+    });
+  });
+}
+
 export async function notifyReplyOnReview(reviewId: number, replyAuthorId: number): Promise<void> {
   return sendQuiet(async () => {
     const row = await queryOne<{

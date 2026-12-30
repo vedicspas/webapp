@@ -12,6 +12,7 @@ export type LightboxPhoto = {
   subtitle?: string;
   photoId?: number;
   traveller?: boolean;
+  flagged?: boolean;
 };
 
 function Chevron({ dir }: { dir: "left" | "right" }) {
@@ -62,6 +63,8 @@ export function PhotoLightbox({
   spaName,
   slug,
   zIndex = 81,
+  canFlag,
+  canModerate,
 }: {
   items: LightboxPhoto[];
   currentKey: string;
@@ -71,6 +74,8 @@ export function PhotoLightbox({
   spaName: string;
   slug?: string;
   zIndex?: number;
+  canFlag?: boolean;
+  canModerate?: boolean;
 }) {
   const chrome = lightboxChrome();
   const current = items.find((p) => p.key === currentKey) ?? items[0];
@@ -152,7 +157,14 @@ export function PhotoLightbox({
           {current.subtitle ? <p className={chrome.muted}>{current.subtitle}</p> : null}
         </div>
         {current.traveller && current.photoId != null && slug ? (
-          <ReviewPhotoFlag slug={slug} photoId={current.photoId} variant="inline" />
+          <ReviewPhotoFlag
+            slug={slug}
+            photoId={current.photoId}
+            variant="inline"
+            canFlag={canFlag}
+            canModerate={canModerate}
+            flagged={current.flagged}
+          />
         ) : null}
       </div>
     </LightboxShell>

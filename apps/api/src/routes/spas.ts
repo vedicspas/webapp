@@ -475,7 +475,11 @@ export async function spaRoutes(app: FastifyInstance): Promise<void> {
     if (!Number.isInteger(photoId) || photoId <= 0) {
       return reply.code(400).send({ error: "Invalid photo" });
     }
-    const result = await flagReviewPhoto({ photoId, userId: request.user.id });
+    const result = await flagReviewPhoto({
+      photoId,
+      userId: request.user.id,
+      role: request.user.role,
+    });
     if ("error" in result) return reply.code(result.status).send({ error: result.error });
     return { ok: true };
   });

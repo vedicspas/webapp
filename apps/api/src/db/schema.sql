@@ -516,6 +516,7 @@ CREATE TABLE reviews (
   moderated_by BIGINT UNSIGNED NULL,
   moderation_reason VARCHAR(500) NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  edited_at DATETIME NULL,
   KEY idx_review_spa (spa_id, status, created_at),
   KEY idx_review_user (user_id),
   CONSTRAINT fk_review_spa FOREIGN KEY (spa_id) REFERENCES spas(id) ON DELETE CASCADE,
@@ -541,6 +542,7 @@ CREATE TABLE review_responses (
   user_id BIGINT UNSIGNED NOT NULL, -- the vendor user replying
   body TEXT NOT NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   CONSTRAINT fk_rr_review FOREIGN KEY (review_id) REFERENCES reviews(id) ON DELETE CASCADE,
   CONSTRAINT fk_rr_user FOREIGN KEY (user_id) REFERENCES users(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

@@ -9,7 +9,7 @@ import { stripe } from "../lib/stripe.js";
 import { config } from "../config.js";
 import { deleteLocalPhoto } from "../lib/uploads.js";
 import { toBooking } from "./bookings.js";
-import { toReview, photosByReview } from "./reviews.js";
+import { toReview, photosByReview, openFlaggedPhotoIds, withFlaggedPhotos } from "./reviews.js";
 import { issueSessionForUserId } from "./auth.js";
 import { ensureVendorAccount } from "../lib/vendorAccount.js";
 import { amenityIdsBySpa, replaceSpaAmenities, replaceSpaOpenHours, saveSpaNameLists } from "../lib/spaQueries.js";
@@ -1113,15 +1113,16 @@ export async function vendorRoutes(app: FastifyInstance): Promise<void> {
   app.get("/vendor/reviews", async (request, reply) => {
     const vendor = await requireVendor(request, reply);
     if (!vendor) return;
-    const rows = await query<Parameters<typeof toReview>[0] & { spa_name: string }>(
+    const rows = await query<Parameters<typeof toReview>[0] & { spa_name: string; spa_slug: string }>(
       `SELECT rv.id, rv.spa_id, rv.rating,
          rv.rating_treatments, rv.rating_practitioners, rv.rating_staff, rv.rating_food, rv.rating_accommodations,
          rv.rating_cleanliness, rv.rating_location, rv.rating_transport, rv.rating_communication, rv.rating_value,
-         rv.recommends, rv.title, rv.body, rv.visited_on, rv.created_at,
+         rv.recommends, rv.title, rv.body, rv.visited_on, rv.created_at, rv.edited_at,
          u.id AS user_id, u.username, u.name AS user_name, u.avatar_url, u.bio AS user_bio,
          u.created_at AS user_created_at,
          rr.id AS response_id, rr.body AS response_body, rr.created_at AS response_created_at,
-         s.name AS responder_name, s.name AS spa_name
+         rr.updated_at AS response_updated_at,
+         s.name AS responder_name, s.name AS spa_name, s.slug AS spa_slug
        FROM reviews rv
        JOIN spas s ON s.id = rv.spa_id
        JOIN users u ON u.id = rv.user_id
@@ -1130,6 +1131,11 @@ export async function vendorRoutes(app: FastifyInstance): Promise<void> {
       [vendor.id]
     );
     const photos = await photosByReview(rows.map((r) => r.id));
-    return rows.map((r) => ({ ...toReview(r, photos.get(r.id) ?? []), spaName: r.spa_name }));
+    const flagged = await openFlaggedPhotoIds([...photos.values()].flat().map((p) => p.id));
+    return rows.map((r) => ({
+      ...toReview(r, withFlaggedPhotos(photos.get(r.id) ?? [], flagged)),
+      spaName: r.spa_name,
+      spaSlug: r.spa_slug,
+    }));
   });
 }

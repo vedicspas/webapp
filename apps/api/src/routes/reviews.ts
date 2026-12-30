@@ -5,6 +5,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { Review, ReviewAspectId, ReviewListResponse, ReviewPhoto } from "@vedic/shared";
 import {
+  MAX_REVIEW_PHOTOS,
   MAX_REVIEWS_PER_SPA_USER,
   REVIEW_ASPECTS,
   emptyAspectScores,
@@ -15,13 +16,14 @@ import { config } from "../config.js";
 import {
   aspectValues,
   parseCreateReviewJson,
+  parseUpdateReviewJson,
   visitedOnFrom,
 } from "../lib/reviewValidation.js";
 import { summarizeReviews, type ReviewStatRow } from "../lib/reviewStats.js";
-import { saveReviewPhotos, safeReviewPhotoName } from "../lib/reviewPhotos.js";
+import { deleteReviewPhotoFile, saveReviewPhotos, safeReviewPhotoName } from "../lib/reviewPhotos.js";
 import { publicPhotoUrl } from "../lib/uploads.js";
 import { listingPhotoPermissions } from "../lib/listingPhotos.js";
-import { notifyReplyOnReview, notifyReviewReceived } from "../lib/notify.js";
+import { notifyClinicOfReview, notifyReplyOnReview, notifyReviewReceived } from "../lib/notify.js";
 
 interface ReviewRow {
   id: number;
@@ -42,6 +44,7 @@ interface ReviewRow {
   body: string;
   visited_on: string | null;
   created_at: string;
+  edited_at: string | null;
   user_id: number;
   username: string;
   user_name: string;
@@ -51,6 +54,7 @@ interface ReviewRow {
   response_id: number | null;
   response_body: string | null;
   response_created_at: string | null;
+  response_updated_at: string | null;
   responder_name: string | null;
 }
 
@@ -58,10 +62,11 @@ const ASPECT_COLUMNS = REVIEW_ASPECTS.map((a) => `rv.${a.column}`).join(", ");
 
 const REVIEW_SELECT = `
   SELECT rv.id, rv.spa_id, rv.rating, ${ASPECT_COLUMNS},
-    rv.recommends, rv.title, rv.body, rv.visited_on, rv.created_at,
+    rv.recommends, rv.title, rv.body, rv.visited_on, rv.created_at, rv.edited_at,
     u.id AS user_id, u.username, u.name AS user_name, u.avatar_url, u.bio AS user_bio,
     u.created_at AS user_created_at,
     rr.id AS response_id, rr.body AS response_body, rr.created_at AS response_created_at,
+    rr.updated_at AS response_updated_at,
     s.name AS responder_name
   FROM reviews rv
   JOIN users u ON u.id = rv.user_id
@@ -82,6 +87,21 @@ function aspectsFromRow(row: ReviewRow): Record<ReviewAspectId, number | null> {
     aspects[aspect.id] = numOrNull(row[key] as number | null);
   }
   return aspects;
+}
+
+export async function openFlaggedPhotoIds(photoIds: number[]): Promise<Set<number>> {
+  if (photoIds.length === 0) return new Set();
+  const rows = await query<{ photo_id: number }>(
+    `SELECT DISTINCT photo_id FROM review_photo_flags
+     WHERE status = 'open' AND photo_id IN (${photoIds.map(() => "?").join(",")})`,
+    photoIds
+  );
+  return new Set(rows.map((r) => Number(r.photo_id)));
+}
+
+export function withFlaggedPhotos(photos: ReviewPhoto[], flagged: Set<number>): ReviewPhoto[] {
+  if (flagged.size === 0) return photos;
+  return photos.map((p) => (flagged.has(Number(p.id)) ? { ...p, flagged: true } : p));
 }
 
 export async function photosByReview(reviewIds: number[]): Promise<Map<number, ReviewPhoto[]>> {
@@ -125,6 +145,7 @@ export function toReview(row: ReviewRow, photos: ReviewPhoto[] = []): Review {
     aspects: aspectsFromRow(row),
     photos,
     createdAt: new Date(row.created_at).toISOString(),
+    editedAt: row.edited_at ? new Date(row.edited_at).toISOString() : null,
     user: {
       id: row.user_id,
       username: row.username,
@@ -138,6 +159,9 @@ export function toReview(row: ReviewRow, photos: ReviewPhoto[] = []): Review {
           id: row.response_id,
           body: row.response_body!,
           createdAt: new Date(row.response_created_at!).toISOString(),
+          updatedAt: row.response_updated_at
+            ? new Date(row.response_updated_at).toISOString()
+            : null,
           responderName: row.responder_name ?? "the clinic",
         }
       : null,
@@ -325,7 +349,102 @@ export async function reviewRoutes(app: FastifyInstance): Promise<void> {
     const created = await loadReview(reviewId);
     if (!created) return reply.code(500).send({ error: "Failed to load the created review" });
     await notifyReviewReceived(reviewId);
+    await notifyClinicOfReview(reviewId, "created");
     return reply.code(201).send(created);
+  });
+
+  app.patch("/reviews/:id", { preHandler: requireAuth }, async (request, reply) => {
+    if (!request.user) return;
+    const reviewId = Number((request.params as { id: string }).id);
+    let parsed;
+    let files: Array<{ filename: string; mimetype: string; buffer: Buffer }>;
+    try {
+      const submitted = await readSubmit(request);
+      files = submitted.files;
+      parsed = parseUpdateReviewJson(submitted.payload);
+    } catch (err) {
+      if ((err as { name?: string }).name === "ZodError") throw err;
+      const message = err instanceof Error ? err.message : "Invalid review";
+      const status = (err as { statusCode?: number }).statusCode ?? 400;
+      return reply.code(status).send({ error: message });
+    }
+
+    const current = await queryOne<{ user_id: number; spa_id: number }>(
+      "SELECT user_id, spa_id FROM reviews WHERE id = ?",
+      [reviewId]
+    );
+    if (!current) return reply.code(404).send({ error: "Review not found" });
+    if (current.user_id !== request.user.id) {
+      return reply.code(403).send({ error: "Only the reviewer can edit this review" });
+    }
+
+    let visitedOn: string | null;
+    try {
+      visitedOn = visitedOnFrom(parsed);
+    } catch (err) {
+      return reply.code(400).send({ error: err instanceof Error ? err.message : "Invalid visit date" });
+    }
+
+    const existingPhotos = await query<{ id: number; url: string; sort_order: number }>(
+      "SELECT id, url, sort_order FROM review_photos WHERE review_id = ? ORDER BY sort_order, id",
+      [reviewId]
+    );
+    const keepIds = new Set(parsed.keepPhotoIds ?? existingPhotos.map((p) => p.id));
+    const kept = existingPhotos.filter((p) => keepIds.has(p.id));
+    if (kept.length + files.length > MAX_REVIEW_PHOTOS) {
+      return reply.code(400).send({ error: "You can attach at most 5 photographs" });
+    }
+
+    const aspects = aspectValues(parsed);
+    await execute(
+      `UPDATE reviews SET
+         rating = ?,
+         rating_treatments = ?, rating_practitioners = ?, rating_staff = ?, rating_food = ?,
+         rating_accommodations = ?, rating_cleanliness = ?, rating_location = ?,
+         rating_transport = ?, rating_communication = ?, rating_value = ?,
+         recommends = ?, title = ?, body = ?, visited_on = ?, edited_at = UTC_TIMESTAMP()
+       WHERE id = ?`,
+      [
+        parsed.rating,
+        aspects.treatments,
+        aspects.practitioners,
+        aspects.staff,
+        aspects.food,
+        aspects.accommodations,
+        aspects.cleanliness,
+        aspects.location,
+        aspects.transport,
+        aspects.communication,
+        aspects.value,
+        parsed.recommends ? 1 : 0,
+        parsed.title,
+        parsed.body,
+        visitedOn,
+        reviewId,
+      ]
+    );
+
+    const removed = existingPhotos.filter((p) => !keepIds.has(p.id));
+    for (const photo of removed) {
+      await execute("DELETE FROM review_photos WHERE id = ? AND review_id = ?", [photo.id, reviewId]);
+      await deleteReviewPhotoFile(photo.url);
+    }
+
+    const photoUrls = await saveReviewPhotos(files);
+    const nextSort = kept.reduce((max, p) => Math.max(max, p.sort_order), -1) + 1;
+    for (const [i, url] of photoUrls.entries()) {
+      await execute("INSERT INTO review_photos (review_id, url, alt, sort_order) VALUES (?,?,?,?)", [
+        reviewId,
+        url,
+        "",
+        nextSort + i,
+      ]);
+    }
+
+    const updated = await loadReview(reviewId);
+    if (!updated) return reply.code(404).send({ error: "Review not found" });
+    await notifyClinicOfReview(reviewId, "updated");
+    return updated;
   });
 
   app.post("/reviews/:id/response", { preHandler: requireAuth }, async (request, reply) => {
@@ -344,13 +463,18 @@ export async function reviewRoutes(app: FastifyInstance): Promise<void> {
       return reply.code(403).send({ error: "Only the clinic owner can respond to this review" });
     }
 
+    const prior = await queryOne<{ id: number }>(
+      "SELECT id FROM review_responses WHERE review_id = ?",
+      [reviewId]
+    );
     await execute(
-      "INSERT INTO review_responses (review_id, user_id, body) VALUES (?,?,?) ON DUPLICATE KEY UPDATE body = VALUES(body)",
+      `INSERT INTO review_responses (review_id, user_id, body) VALUES (?,?,?)
+       ON DUPLICATE KEY UPDATE body = VALUES(body), user_id = VALUES(user_id)`,
       [reviewId, request.user.id, body.body]
     );
     const updated = await loadReview(reviewId);
     if (!updated) return reply.code(404).send({ error: "Review not found" });
-    await notifyReplyOnReview(reviewId, request.user.id);
-    return reply.code(201).send(updated);
+    if (!prior) await notifyReplyOnReview(reviewId, request.user.id);
+    return reply.code(prior ? 200 : 201).send(updated);
   });
 }

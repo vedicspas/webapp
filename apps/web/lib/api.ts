@@ -98,11 +98,11 @@ export async function getMetaSafe(): Promise<StaticMeta> {
 export const getSpaSlugs = () => api<string[]>("/spas/slugs", { revalidate: 300 });
 export const getSpa = (slug: string) => api<SpaDetail>(`/spas/${slug}`, { revalidate: false });
 export const searchSpas = (qs: string) =>
-  api<Paginated<SpaSummary & { distanceKm?: number }>>(`/spas?${qs}`, { revalidate: 60 });
+  api<Paginated<SpaSummary & { distanceKm?: number }>>(`/spas?${qs}`, { revalidate: false });
 export const getFeaturedSpas = () =>
-  api<{ items: FeaturedSpaSummary[] }>("/spas/featured", { revalidate: 300 });
+  api<{ items: FeaturedSpaSummary[] }>("/spas/featured", { revalidate: false });
 export const getReviews = (slug: string, page = 1) =>
-  api<ReviewListResponse>(`/spas/${slug}/reviews?page=${page}`, { revalidate: 60 });
+  api<ReviewListResponse>(`/spas/${slug}/reviews?page=${page}`, { revalidate: false });
 export const getQuestions = (slug: string) =>
   api<Question[]>(`/spas/${slug}/questions`, { revalidate: 60 });
 

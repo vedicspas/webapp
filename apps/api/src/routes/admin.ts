@@ -30,6 +30,7 @@ import {
   toPublicSpaPhoto,
 } from "../lib/spaPhotos.js";
 import { dismissPhotoFlag, hideReviewPhoto } from "../lib/listingPhotos.js";
+import { openFlaggedPhotoIds, photosByReview, withFlaggedPhotos } from "./reviews.js";
 import { deleteLocalPhoto, publicPhotoUrl, saveCityPhotoFile } from "../lib/uploads.js";
 import { ensureCity } from "../lib/cities.js";
 import { decodeNameList } from "../lib/nameList.js";
@@ -417,7 +418,21 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
        WHERE ${whereSql}`,
       values
     );
-    const items = await query(
+    const items = await query<{
+      id: number;
+      rating: number;
+      title: string;
+      body: string;
+      status: "published" | "hidden";
+      createdAt: Date;
+      moderatedAt: Date | null;
+      moderationReason: string | null;
+      authorName: string;
+      authorEmail: string;
+      spaName: string;
+      spaSlug: string;
+      clinicCode: string;
+    }>(
       `SELECT rv.id, rv.rating, rv.title, rv.body, rv.status, rv.created_at AS createdAt,
          rv.moderated_at AS moderatedAt, rv.moderation_reason AS moderationReason,
          u.name AS authorName, u.email AS authorEmail,
@@ -430,8 +445,13 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
        LIMIT ${pageSize} OFFSET ${offset}`,
       values
     );
+    const photos = await photosByReview(items.map((r) => r.id));
+    const flagged = await openFlaggedPhotoIds([...photos.values()].flat().map((p) => p.id));
     return {
-      items,
+      items: items.map((r) => ({
+        ...r,
+        photos: withFlaggedPhotos(photos.get(r.id) ?? [], flagged),
+      })),
       categories: allCategories(),
       page,
       pageSize,
