@@ -112,10 +112,12 @@ export interface StaticMeta {
   turnstileSiteKey?: string | null;
 }
 
-/** Public contact details from `site_settings`, cached in API memory. */
+/** Public contact details and platform labels from `site_settings`, cached in API memory. */
 export interface SiteSettings {
   contactEmail: string | null;
   contactPhone: string | null;
+  /** Name shown when an admin posts on listing Q&A. Falls back to AyurvedaAdvisor. */
+  adminDisplayName: string | null;
 }
 
 // ---------- Core entities ----------
@@ -331,6 +333,7 @@ export interface Question {
   body: string;
   createdAt: string;
   user: PublicUser;
+  answerCount: number;
   answers: Answer[];
 }
 
@@ -338,8 +341,11 @@ export interface Answer {
   id: number;
   body: string;
   isVendor: boolean;
+  isAdmin: boolean;
   createdAt: string;
   user: PublicUser;
+  parentAnswerId: number | null;
+  replies: Answer[];
 }
 
 export interface AvailabilitySlot {

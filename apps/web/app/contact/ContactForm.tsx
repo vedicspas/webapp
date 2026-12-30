@@ -69,7 +69,7 @@ export function ContactForm() {
     fetch(`${API_URL}/site-settings`, { cache: "no-store" })
       .then((r) => r.json())
       .then((data: SiteSettings) => setSettings(data))
-      .catch(() => setSettings({ contactEmail: null, contactPhone: null }));
+      .catch(() => setSettings({ contactEmail: null, contactPhone: null, adminDisplayName: null }));
   }, []);
 
   useEffect(() => {

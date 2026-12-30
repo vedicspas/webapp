@@ -588,10 +588,12 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
     const body = z.object({
       contactEmail: z.string().max(255).optional().nullable(),
       contactPhone: z.string().max(32).optional().nullable(),
+      adminDisplayName: z.string().max(80).optional().nullable(),
     }).parse(request.body);
 
     const email = body.contactEmail?.trim() || null;
     const phone = body.contactPhone?.trim() || null;
+    const adminDisplayName = body.adminDisplayName?.trim() || null;
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       throw Object.assign(new Error("Invalid Contact Us email"), { statusCode: 400 });
     }
@@ -606,6 +608,13 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
        ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)`,
       ["contact_phone", phone]
     );
+    if (body.adminDisplayName !== undefined) {
+      await execute(
+        `INSERT INTO site_settings (setting_key, setting_value) VALUES (?, ?)
+         ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)`,
+        ["admin_display_name", adminDisplayName]
+      );
+    }
     await staticCache.reloadSiteSettings();
     return staticCache.siteSettings;
   });

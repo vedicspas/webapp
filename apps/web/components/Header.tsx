@@ -2,10 +2,12 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { signOutAndGo } from "@/lib/signOut";
+import { signOutAndStay } from "@/lib/signOut";
 import { UserMenu } from "@/components/UserMenu";
 import { useListingNavStore } from "@/stores/listingNavStore";
+import { signInWithReturnHref } from "@/lib/listingAuth";
 
 const NAV = [
   { href: "/spas", label: "Find a clinic" },
@@ -15,7 +17,9 @@ const NAV = [
 
 export function Header() {
   const { data: session, status } = useSession();
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const [signInHref, setSignInHref] = useState("/auth/signin");
   const listingNav = useListingNavStore((s) => s.active);
   const user = session?.appUser;
   const sessionReady = status !== "loading";
@@ -24,6 +28,10 @@ export function Header() {
   useEffect(() => {
     if (listingNav) setOpen(false);
   }, [listingNav]);
+
+  useEffect(() => {
+    setSignInHref(signInWithReturnHref(`${window.location.pathname}${window.location.search}`));
+  }, [pathname]);
 
   return (
     <header
@@ -57,7 +65,7 @@ export function Header() {
             <UserMenu user={user} />
           ) : (
             <Link
-              href="/auth/signin"
+              href={signInHref}
               className="rounded-full bg-turmeric-400 px-4 py-1.5 font-medium text-veda-900 hover:bg-turmeric-300"
             >
               Sign in
@@ -107,12 +115,12 @@ export function Header() {
               <Link href="/account/password" className="rounded px-2 py-2 hover:bg-white/10" onClick={() => setOpen(false)}>
                 Change Password
               </Link>
-              <button onClick={() => void signOutAndGo("/")} className="rounded px-2 py-2 text-left hover:bg-white/10">
+              <button onClick={() => void signOutAndStay()} className="rounded px-2 py-2 text-left hover:bg-white/10">
                 Sign Out
               </button>
             </>
           ) : (
-            <Link href="/auth/signin" className="rounded px-2 py-2 hover:bg-white/10" onClick={() => setOpen(false)}>
+            <Link href={signInHref} className="rounded px-2 py-2 hover:bg-white/10" onClick={() => setOpen(false)}>
               Sign in
             </Link>
           )}

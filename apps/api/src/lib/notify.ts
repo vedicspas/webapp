@@ -336,9 +336,10 @@ export async function notifyReplyOnQuestion(questionId: number, replyAuthorId: n
       [replyAuthorId, questionId]
     );
     if (!row || row.asker_id === replyAuthorId) return;
-    const fromClinic =
-      Number(row.owner_id) === Number(replyAuthorId) || row.replier_role === "admin";
-    const responder = fromClinic ? null : await userById(replyAuthorId);
+    const fromClinic = Number(row.owner_id) === Number(replyAuthorId);
+    const fromAdmin = row.replier_role === "admin";
+    const responder = fromClinic || fromAdmin ? null : await userById(replyAuthorId);
+    const responderName = fromAdmin ? staticCache.adminDisplayName() : responder?.name;
     await sendTransactional({
       type: "reply_notice",
       to: row.email,
@@ -347,7 +348,7 @@ export async function notifyReplyOnQuestion(questionId: number, replyAuthorId: n
       paragraphs: [
         fromClinic
           ? `${row.spa_name} replied to your question.`
-          : `${responder?.name ?? "Someone"} replied to your question on the listing for ${row.spa_name}.`,
+          : `${responderName ?? "Someone"} replied to your question on the listing for ${row.spa_name}.`,
       ],
       actionLabel: "View Reply",
       actionUrl: siteUrl(`/spas/${row.slug}`),

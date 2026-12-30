@@ -17,6 +17,7 @@ export default function AdminSettingsPage() {
   const isAdmin = session?.appUser?.role === "admin";
   const [contactEmail, setContactEmail] = useState("");
   const [contactPhone, setContactPhone] = useState("");
+  const [adminDisplayName, setAdminDisplayName] = useState("");
   const [emailError, setEmailError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -27,6 +28,7 @@ export default function AdminSettingsPage() {
       .then((data) => {
         setContactEmail(data.contactEmail ?? "");
         setContactPhone(data.contactPhone ?? "");
+        setAdminDisplayName(data.adminDisplayName ?? "");
         setLoaded(true);
       })
       .catch((err) => toast(err instanceof Error ? err.message : "Could not load settings", "error"));
@@ -47,10 +49,12 @@ export default function AdminSettingsPage() {
         body: {
           contactEmail: trimmed || null,
           contactPhone: contactPhone.trim() || null,
+          adminDisplayName: adminDisplayName.trim() || null,
         },
       });
       setContactEmail(saved.contactEmail ?? "");
       setContactPhone(saved.contactPhone ?? "");
+      setAdminDisplayName(saved.adminDisplayName ?? "");
       toast("Site settings saved.");
     } catch (err) {
       toast(err instanceof Error ? err.message : "Could not save settings", "error");
@@ -104,9 +108,10 @@ export default function AdminSettingsPage() {
       </p>
       <h1 className="mt-3 text-2xl font-bold text-veda-900">Site settings</h1>
       <p className="mt-2 text-sm text-foreground/60">
-        These values appear on the Contact Us page. Leave a field blank to hide it. The contact
+        Contact details appear on the Contact Us page. Leave a field blank to hide it. The contact
         form still saves messages if email is empty; outbound mail is sent only when Contact Us
-        email is set and SMTP is configured.
+        email is set and SMTP is configured. Admin display name is shown on listing Q&amp;A when an
+        admin replies.
       </p>
       <form onSubmit={save} className="mt-6 space-y-4 rounded-2xl border border-veda-100 bg-white p-5">
         <label className={label}>
@@ -132,6 +137,20 @@ export default function AdminSettingsPage() {
             onChange={(e) => setContactPhone(e.target.value)}
             autoComplete="tel"
           />
+        </label>
+        <label className={label}>
+          Admin display name
+          <input
+            type="text"
+            className={input}
+            value={adminDisplayName}
+            onChange={(e) => setAdminDisplayName(e.target.value)}
+            maxLength={80}
+            placeholder="AyurvedaAdvisor"
+          />
+          <p className="mt-1 text-xs font-normal text-foreground/50">
+            Used instead of the admin account name on clinic Q&amp;A. Blank uses AyurvedaAdvisor.
+          </p>
         </label>
         <button
           type="submit"

@@ -37,7 +37,7 @@ class StaticCache {
   photoCategories: NamedLookup[] = [];
   medicalConditionCategories: MedicalConditionCategory[] = [];
   medicalConditions: MedicalCondition[] = [];
-  siteSettings: SiteSettings = { contactEmail: null, contactPhone: null };
+  siteSettings: SiteSettings = { contactEmail: null, contactPhone: null, adminDisplayName: null };
 
   private byId = {
     countries: new Map<number, Country>(),
@@ -235,7 +235,13 @@ class StaticCache {
     const map = new Map(rows.map((r) => [r.setting_key, (r.setting_value ?? "").trim()]));
     const email = map.get("contact_email") || null;
     const phone = map.get("contact_phone") || null;
-    this.siteSettings = { contactEmail: email, contactPhone: phone };
+    const adminDisplayName = map.get("admin_display_name") || null;
+    this.siteSettings = { contactEmail: email, contactPhone: phone, adminDisplayName };
+  }
+
+  /** Label used when an admin posts on listing Q&A. */
+  adminDisplayName(): string {
+    return this.siteSettings.adminDisplayName?.trim() || "AyurvedaAdvisor";
   }
 
   /**

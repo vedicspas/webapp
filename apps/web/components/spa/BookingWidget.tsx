@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import type {
@@ -16,6 +16,8 @@ import { toast } from "@/stores/toastStore";
 import { PaymentForm } from "./PaymentForm";
 import { TreatmentCaption } from "@/components/TreatmentCaption";
 import { DateField } from "@/components/DateField";
+import { ReviewAuthLightbox } from "@/components/spa/ReviewAuthLightbox";
+import { clearPendingBooking, loadPendingBooking, savePendingBooking } from "@/lib/listingAuth";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4100";
 
@@ -33,8 +35,13 @@ function addMonths(from: Date, months: number): Date {
 }
 
 export function BookingWidget({ spa }: { spa: SpaDetail }) {
-  const { data: session } = useSession();
+  const { data: session, update } = useSession();
   const router = useRouter();
+  const tokenRef = useRef<string | undefined>(session?.apiToken);
+  tokenRef.current = session?.apiToken;
+  const restoredRef = useRef(false);
+  const [authOpen, setAuthOpen] = useState(false);
+  const [resumeSubmit, setResumeSubmit] = useState(false);
 
   const [treatmentId, setTreatmentId] = useState<number | null>(
     spa.treatments[0]?.id ?? null
@@ -137,11 +144,47 @@ export function BookingWidget({ spa }: { spa: SpaDetail }) {
         ? Boolean(date) && retreatRemaining >= partySize
         : Boolean(selectedStart && selectedBatchId) && batchRemaining >= partySize);
 
-  async function book() {
-    if (!session?.apiToken) {
-      router.push("/auth/signin");
-      return;
-    }
+  const persistDraft = useCallback(
+    (submit: boolean) => {
+      savePendingBooking(spa.slug, {
+        treatmentId,
+        date,
+        selectedStart,
+        selectedBatchId,
+        partySize,
+        submit,
+      });
+    },
+    [spa.slug, treatmentId, date, selectedStart, selectedBatchId, partySize]
+  );
+
+  const waitForToken = useCallback(
+    async (preferred?: string | null) => {
+      if (preferred) return preferred;
+      if (tokenRef.current) return tokenRef.current;
+      let sess = await update();
+      if (sess?.apiToken) return sess.apiToken;
+      await new Promise((r) => setTimeout(r, 300));
+      sess = await update();
+      return sess?.apiToken || tokenRef.current || "";
+    },
+    [update]
+  );
+
+  useEffect(() => {
+    if (restoredRef.current) return;
+    const draft = loadPendingBooking(spa.slug);
+    if (!draft) return;
+    restoredRef.current = true;
+    if (draft.treatmentId) setTreatmentId(draft.treatmentId);
+    setDate(draft.date);
+    setSelectedStart(draft.selectedStart);
+    setSelectedBatchId(draft.selectedBatchId);
+    setPartySize(draft.partySize);
+    if (draft.submit) setResumeSubmit(true);
+  }, [spa.slug]);
+
+  async function bookWithToken(token: string) {
     if (!treatment) return;
     const startsAt =
       treatment.kind === "session" ? selectedStart : treatment.kind === "retreat" ? date : selectedStart;
@@ -153,7 +196,7 @@ export function BookingWidget({ spa }: { spa: SpaDetail }) {
         method: "POST",
         headers: {
           "content-type": "application/json",
-          authorization: `Bearer ${session.apiToken}`,
+          authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
           treatmentId: treatment.id,
@@ -164,6 +207,7 @@ export function BookingWidget({ spa }: { spa: SpaDetail }) {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Booking failed");
+      clearPendingBooking(spa.slug);
       setResult(data as CreateBookingResponse);
       setStep(data.stripeClientSecret ? "pay" : "done");
       toast(data.stripeClientSecret ? "Booking saved. Complete payment to confirm." : "Booking saved.");
@@ -173,6 +217,23 @@ export function BookingWidget({ spa }: { spa: SpaDetail }) {
       setLoading(false);
     }
   }
+
+  async function book() {
+    if (!session?.apiToken) {
+      persistDraft(true);
+      setAuthOpen(true);
+      return;
+    }
+    await bookWithToken(session.apiToken);
+  }
+
+  useEffect(() => {
+    if (!resumeSubmit || !session?.apiToken || !canReserve || loading) return;
+    setResumeSubmit(false);
+    const draft = loadPendingBooking(spa.slug);
+    if (draft) savePendingBooking(spa.slug, { ...draft, submit: false });
+    void bookWithToken(session.apiToken);
+  }, [resumeSubmit, session?.apiToken, canReserve, loading, spa.slug]);
 
   if (step === "done" && result) {
     return (
@@ -435,6 +496,21 @@ export function BookingWidget({ spa }: { spa: SpaDetail }) {
       <p className="mt-2 text-center text-xs text-foreground/50">
         Payments are processed securely by Stripe. Card details never touch our servers.
       </p>
+      <ReviewAuthLightbox
+        open={authOpen}
+        onClose={() => setAuthOpen(false)}
+        onBeforeGoogle={() => persistDraft(true)}
+        onAuthenticated={async (sess) => {
+          setAuthOpen(false);
+          const token = await waitForToken(sess?.apiToken);
+          if (!token) return;
+          await bookWithToken(token);
+        }}
+        title="Please login / sign up to complete your booking"
+        description="Your treatment, date, and guests stay on this listing and will be reserved as soon as you continue."
+        loginSubmitLabel="Sign in and book"
+        signupSubmitLabel="Create account and book"
+      />
     </div>
   );
 }

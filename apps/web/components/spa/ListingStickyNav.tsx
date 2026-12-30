@@ -36,6 +36,7 @@ export function ListingStickyNav({
     items.push({ id: "listing-reviews", label: "Reviews" });
     if (showLocation) items.push({ id: "listing-location", label: "Location" });
     if (showBooking) items.push({ id: "listing-booking", label: "Booking" });
+    items.push({ id: "listing-qa", label: "Q&A" });
     return items;
   }, [showAmenities, showLocation, showBooking, showOnlineConsultation]);
 

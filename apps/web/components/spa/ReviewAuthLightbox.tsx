@@ -89,7 +89,7 @@ export function ReviewAuthLightbox({
     try {
       await finishAuth();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Signed in, but the review could not be posted.");
+      setError(err instanceof Error ? err.message : "Signed in, but we could not continue.");
       setBusy(false);
     }
   }
@@ -133,7 +133,7 @@ export function ReviewAuthLightbox({
       await onBeforeGoogle?.();
     } catch {
       setBusy(false);
-      setError("Could not keep your review photos for Google sign-in. Please sign in with email instead.");
+      setError("Could not keep your details for Google sign-in. Please sign in with email instead.");
       return;
     }
     setSignupIntent("visitor");
@@ -142,7 +142,11 @@ export function ReviewAuthLightbox({
   }
 
   return (
-    <div className="fixed inset-0 z-[90] flex items-center justify-center p-4" role="presentation">
+    <div
+      className="fixed inset-0 z-[90] flex items-center justify-center p-4"
+      role="presentation"
+      onClick={(e) => e.stopPropagation()}
+    >
       <button
         type="button"
         aria-label="Dismiss"

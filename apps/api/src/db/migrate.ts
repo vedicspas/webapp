@@ -693,6 +693,19 @@ async function applyPatches(conn: mysql.Connection): Promise<void> {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`
   );
 
+  await conn.query(
+    `INSERT IGNORE INTO site_settings (setting_key, setting_value)
+     VALUES ('admin_display_name', 'AyurvedaAdvisor')`
+  );
+
+  await run(conn, "ALTER TABLE answers ADD COLUMN IF NOT EXISTS parent_answer_id BIGINT UNSIGNED NULL");
+  await run(conn, "ALTER TABLE answers ADD KEY idx_answer_parent (parent_answer_id)");
+  await run(
+    conn,
+    `ALTER TABLE answers
+       ADD CONSTRAINT fk_a_parent FOREIGN KEY (parent_answer_id) REFERENCES answers(id) ON DELETE CASCADE`
+  );
+
   await run(conn, "ALTER TABLE reviews ADD COLUMN IF NOT EXISTS edited_at DATETIME NULL");
   await run(conn, "ALTER TABLE review_responses ADD COLUMN IF NOT EXISTS updated_at DATETIME NULL");
   await conn.query("UPDATE review_responses SET updated_at = created_at WHERE updated_at IS NULL");

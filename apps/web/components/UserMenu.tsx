@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { UserAvatar } from "@/components/UserAvatar";
-import { signOutAndGo } from "@/lib/signOut";
+import { signOutAndStay } from "@/lib/signOut";
 
 type MenuUser = {
   name: string;
@@ -126,7 +126,7 @@ export function UserMenu({ user }: { user: MenuUser }) {
           type="button"
           role="menuitem"
           className={itemClass}
-          onClick={() => void signOutAndGo("/")}
+          onClick={() => void signOutAndStay()}
         >
           <SignOutIcon />
           Sign Out

@@ -104,13 +104,13 @@ export const getFeaturedSpas = () =>
 export const getReviews = (slug: string, page = 1) =>
   api<ReviewListResponse>(`/spas/${slug}/reviews?page=${page}`, { revalidate: false });
 export const getQuestions = (slug: string) =>
-  api<Question[]>(`/spas/${slug}/questions`, { revalidate: 60 });
+  api<Question[]>(`/spas/${slug}/questions`, { revalidate: false });
 
 export async function getSiteSettingsSafe(): Promise<SiteSettings> {
   try {
     return await api<SiteSettings>("/site-settings", { revalidate: 60 });
   } catch {
-    return { contactEmail: null, contactPhone: null };
+    return { contactEmail: null, contactPhone: null, adminDisplayName: null };
   }
 }
 

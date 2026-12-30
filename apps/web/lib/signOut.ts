@@ -1,6 +1,7 @@
 "use client";
 
 import { signOut } from "next-auth/react";
+import { signOutReturnPath } from "@/lib/listingAuth";
 
 /**
  * Sign out, then navigate with a relative path.
@@ -10,4 +11,9 @@ import { signOut } from "next-auth/react";
 export async function signOutAndGo(path = "/") {
   await signOut({ redirect: false });
   window.location.assign(path);
+}
+
+/** Stay on public pages (listings, home); go home from account/vendor/admin. */
+export async function signOutAndStay() {
+  await signOutAndGo(signOutReturnPath());
 }

@@ -605,11 +605,14 @@ CREATE TABLE questions (
 CREATE TABLE answers (
   id BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
   question_id BIGINT UNSIGNED NOT NULL,
+  parent_answer_id BIGINT UNSIGNED NULL,
   user_id BIGINT UNSIGNED NOT NULL,
   is_vendor TINYINT(1) NOT NULL DEFAULT 0,
   body TEXT NOT NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_answer_parent (parent_answer_id),
   CONSTRAINT fk_a_question FOREIGN KEY (question_id) REFERENCES questions(id) ON DELETE CASCADE,
+  CONSTRAINT fk_a_parent FOREIGN KEY (parent_answer_id) REFERENCES answers(id) ON DELETE CASCADE,
   CONSTRAINT fk_a_user FOREIGN KEY (user_id) REFERENCES users(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
