@@ -186,7 +186,7 @@ export async function questionRoutes(app: FastifyInstance): Promise<void> {
       "INSERT INTO answers (question_id, parent_answer_id, user_id, is_vendor, body) VALUES (?,?,?,?,?)",
       [questionId, parentAnswerId, request.user!.id, isVendor ? 1 : 0, body.body]
     );
-    await notifyReplyOnQuestion(questionId, request.user!.id);
+    await notifyReplyOnQuestion(questionId, request.user!.id, body.body);
     return reply.code(201).send({ id: result.insertId });
   });
 }

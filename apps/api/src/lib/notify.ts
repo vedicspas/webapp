@@ -313,7 +313,11 @@ export async function notifyReplyOnReview(reviewId: number, replyAuthorId: numbe
   });
 }
 
-export async function notifyReplyOnQuestion(questionId: number, replyAuthorId: number): Promise<void> {
+export async function notifyReplyOnQuestion(
+  questionId: number,
+  replyAuthorId: number,
+  answerBody: string
+): Promise<void> {
   return sendQuiet(async () => {
     const row = await queryOne<{
       email: string;
@@ -340,6 +344,7 @@ export async function notifyReplyOnQuestion(questionId: number, replyAuthorId: n
     const fromAdmin = row.replier_role === "admin";
     const responder = fromClinic || fromAdmin ? null : await userById(replyAuthorId);
     const responderName = fromAdmin ? staticCache.adminDisplayName() : responder?.name;
+    const quote = answerBody.trim();
     await sendTransactional({
       type: "reply_notice",
       to: row.email,
@@ -349,6 +354,7 @@ export async function notifyReplyOnQuestion(questionId: number, replyAuthorId: n
         fromClinic
           ? `${row.spa_name} replied to your question.`
           : `${responderName ?? "Someone"} replied to your question on the listing for ${row.spa_name}.`,
+        ...(quote ? [`“${quote}”`] : []),
       ],
       actionLabel: "View Reply",
       actionUrl: siteUrl(`/spas/${row.slug}`),
