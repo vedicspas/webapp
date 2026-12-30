@@ -321,21 +321,33 @@ export async function notifyReplyOnQuestion(questionId: number, replyAuthorId: n
       spa_name: string;
       slug: string;
       asker_id: number;
+      owner_id: number | null;
+      replier_role: string | null;
     }>(
-      `SELECT u.email, u.name, u.id AS asker_id, s.name AS spa_name, s.slug
-       FROM questions q JOIN users u ON u.id = q.user_id JOIN spas s ON s.id = q.spa_id
+      `SELECT u.email, u.name, u.id AS asker_id, s.name AS spa_name, s.slug,
+         v.user_id AS owner_id, r.code AS replier_role
+       FROM questions q
+       JOIN users u ON u.id = q.user_id
+       JOIN spas s ON s.id = q.spa_id
+       LEFT JOIN vendors v ON v.id = s.vendor_id
+       LEFT JOIN users ru ON ru.id = ?
+       LEFT JOIN roles r ON r.id = ru.role_id
        WHERE q.id = ?`,
-      [questionId]
+      [replyAuthorId, questionId]
     );
     if (!row || row.asker_id === replyAuthorId) return;
-    const responder = await userById(replyAuthorId);
+    const fromClinic =
+      Number(row.owner_id) === Number(replyAuthorId) || row.replier_role === "admin";
+    const responder = fromClinic ? null : await userById(replyAuthorId);
     await sendTransactional({
       type: "reply_notice",
       to: row.email,
       subject: "You have a new reply on AyurvedaAdvisor.com",
       firstName: firstName(row.name, row.email),
       paragraphs: [
-        `${responder?.name ?? "Someone"} replied to your comment on the listing for ${row.spa_name}.`,
+        fromClinic
+          ? `${row.spa_name} replied to your question.`
+          : `${responder?.name ?? "Someone"} replied to your question on the listing for ${row.spa_name}.`,
       ],
       actionLabel: "View Reply",
       actionUrl: siteUrl(`/spas/${row.slug}`),

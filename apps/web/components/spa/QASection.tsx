@@ -10,7 +10,15 @@ import { UserAvatar } from "@/components/UserAvatar";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4100";
 
-export function QASection({ slug, initial }: { slug: string; initial: Question[] }) {
+export function QASection({
+  slug,
+  spaName,
+  initial,
+}: {
+  slug: string;
+  spaName: string;
+  initial: Question[];
+}) {
   const { data: session } = useSession();
   const [questions, setQuestions] = useState(initial);
   const [newQuestion, setNewQuestion] = useState("");
@@ -124,29 +132,30 @@ export function QASection({ slug, initial }: { slug: string; initial: Question[]
               </div>
             </div>
 
-            {q.answers.map((a) => (
-              <div
-                key={a.id}
-                className={`mt-3 rounded-xl p-3 text-sm ${a.isVendor ? "bg-turmeric-50" : "bg-veda-50"}`}
-              >
-                <div className="flex items-start gap-3">
-                  <UserAvatar name={a.user.name} src={a.user.avatarUrl} size={36} />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-semibold">
-                      <Link href={`/profile/${a.user.username}`} className="hover:underline">
-                        {a.user.name}
-                      </Link>
-                      {a.isVendor ? (
-                        <span className="ml-2 rounded-full bg-turmeric-200 px-2 py-0.5 text-[10px] uppercase tracking-wide text-turmeric-900">
-                          Clinic owner
-                        </span>
-                      ) : null}
-                    </p>
-                    <p className="mt-1 text-foreground/80">{a.body}</p>
+            {q.answers.map((a) =>
+              a.isVendor ? (
+                <div key={a.id} className="mt-3 rounded-xl bg-turmeric-50 p-3">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-turmeric-800">
+                    Response from {spaName}
+                  </p>
+                  <p className="mt-1 text-sm text-foreground/80">{a.body}</p>
+                </div>
+              ) : (
+                <div key={a.id} className="mt-3 rounded-xl bg-veda-50 p-3 text-sm">
+                  <div className="flex items-start gap-3">
+                    <UserAvatar name={a.user.name} src={a.user.avatarUrl} size={36} />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-semibold">
+                        <Link href={`/profile/${a.user.username}`} className="hover:underline">
+                          {a.user.name}
+                        </Link>
+                      </p>
+                      <p className="mt-1 text-foreground/80">{a.body}</p>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              )
+            )}
 
             {session ? (
               answerFor === q.id ? (

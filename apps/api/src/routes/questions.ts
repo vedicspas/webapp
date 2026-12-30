@@ -109,7 +109,8 @@ export async function questionRoutes(app: FastifyInstance): Promise<void> {
     );
     if (!question) return reply.code(404).send({ error: "Question not found" });
 
-    const isVendor = question.vendor_user_id === request.user!.id;
+    const isVendor =
+      question.vendor_user_id === request.user!.id || request.user!.role === "admin";
     const result = await execute(
       "INSERT INTO answers (question_id, user_id, is_vendor, body) VALUES (?,?,?,?)",
       [questionId, request.user!.id, isVendor ? 1 : 0, body.body]

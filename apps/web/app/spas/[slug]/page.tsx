@@ -237,7 +237,7 @@ export default async function SpaPage({ params }: PageProps<"/spas/[slug]">) {
           />
 
           <ReviewsSection slug={spa.slug} initial={reviews} />
-          <QASection slug={spa.slug} initial={questions} />
+          <QASection slug={spa.slug} spaName={spa.name} initial={questions} />
           <SpaLocationPreview />
         </div>
 
